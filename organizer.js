@@ -1,10 +1,11 @@
-/* Панель организатора для афиши «Театрально! Омск». Шаг 1: ссылка, вход по паролю, список мероприятий. */
+/* Организаторы и регистрация для афиши «Театрально! Омск». Версия 2. */
 (function () {
   'use strict';
-  if (location.hash === '#setup') return; /* служебная страница ВК: ничего не добавляем */
+  if (location.hash === '#setup') return; /* служебная страница ВК */
 
   var API = 'https://teatralno-api.voznesenskijandrej91.workers.dev';
   var STORE = 'teatralno_org_session';
+  var CANCEL_STORE = 'teatralno_cancel_';
   var session = null; /* { token, exp } */
 
   function el(tag, cls, text) {
@@ -13,43 +14,61 @@
     if (text != null) n.textContent = text;
     return n;
   }
+  function fmtDate(s) { return String(s || '').replace('T', ' ').slice(0, 16); }
 
-  /* токен хранится только в этой вкладке; если браузер не даёт хранилище, работаем без него */
+  /* ---------- сессия организатора (только в этой вкладке) ---------- */
   function loadSession() {
     try {
       var s = JSON.parse(sessionStorage.getItem(STORE) || 'null');
       if (s && s.token && s.exp > Date.now()) session = s;
     } catch (e) {}
   }
-  function saveSession(s) {
-    session = s;
-    try { sessionStorage.setItem(STORE, JSON.stringify(s)); } catch (e) {}
-  }
-  function clearSession() {
-    session = null;
-    try { sessionStorage.removeItem(STORE); } catch (e) {}
+  function saveSession(s) { session = s; try { sessionStorage.setItem(STORE, JSON.stringify(s)); } catch (e) {} }
+  function clearSession() { session = null; try { sessionStorage.removeItem(STORE); } catch (e) {} }
+
+  /* ---------- запросы к серверу ---------- */
+  function call(path, opts) {
+    opts = opts || {};
+    var headers = { 'Content-Type': 'application/json' };
+    if (opts.auth && session) headers.Authorization = 'Bearer ' + session.token;
+    return fetch(API + path, {
+      method: opts.method || 'GET',
+      headers: headers,
+      body: opts.body ? JSON.stringify(opts.body) : undefined
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) { return { status: r.status, data: d }; });
+    });
   }
 
-  /* стили берут цвета самой афиши, поэтому тёмная тема работает сама */
+  /* ---------- стили (цвета берутся из самой афиши, тёмная тема работает сама) ---------- */
   var css = [
     '.org-link{display:inline-block;background:none;border:0;color:var(--muted);font:inherit;font-size:12px;cursor:pointer;padding:6px;text-decoration:underline}',
-    '.org-ov{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:14px;overflow-y:auto}',
-    '.org-box{background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:var(--radius);width:100%;max-width:520px;padding:20px;box-shadow:0 10px 40px rgba(0,0,0,.35)}',
-    '.org-box.wide{max-width:760px}',
+    '.org-ov{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.55);display:flex;align-items:flex-start;justify-content:center;padding:14px;overflow-y:auto}',
+    '.org-box{background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:var(--radius);width:100%;max-width:520px;padding:20px;margin:auto;box-shadow:0 10px 40px rgba(0,0,0,.35)}',
+    '.org-box.wide{max-width:780px}',
     '.org-box h3{margin:0 0 12px;font-size:20px}',
-    '.org-row{display:flex;gap:8px;justify-content:space-between;align-items:center;margin-bottom:12px}',
-    '.org-in{width:100%;padding:12px;font:inherit;font-size:16px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--text);margin:6px 0 10px}',
+    '.org-box h4{margin:14px 0 6px;font-size:16px}',
+    '.org-row{display:flex;gap:8px;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap}',
+    '.org-in{width:100%;padding:12px;font:inherit;font-size:16px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--text);margin:4px 0 10px}',
+    'textarea.org-in{min-height:80px;resize:vertical}',
+    '.org-lbl{font-size:13px;color:var(--muted);display:block}',
     '.org-btn{border:0;border-radius:12px;padding:12px 16px;font:inherit;font-size:15px;font-weight:700;background:var(--accent);color:var(--accent-text);cursor:pointer}',
+    '.org-btn.small{padding:8px 12px;font-size:13px}',
     '.org-btn.ghost{background:var(--chip);color:var(--text)}',
     '.org-btn[disabled]{opacity:.6;cursor:default}',
     '.org-msg{font-size:14px;margin:6px 0;min-height:18px}',
     '.org-msg.err{color:#c0392b}',
+    '.org-msg.ok{color:#1e8e4e}',
     '.org-item{border:1px solid var(--line);border-radius:14px;padding:12px;margin:8px 0}',
-    '.org-item b{display:block}',
-    '.org-item small{color:var(--muted);word-break:break-all}'
+    '.org-item b{display:block;font-size:16px}',
+    '.org-item .meta{color:var(--muted);font-size:13px;margin:2px 0}',
+    '.org-tbl{width:100%;border-collapse:collapse;font-size:14px}',
+    '.org-tbl td,.org-tbl th{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left;vertical-align:top}',
+    '.org-tbl .off{color:var(--muted);text-decoration:line-through}'
   ].join('\n');
   var st = el('style'); st.textContent = css; document.head.appendChild(st);
 
+  /* ---------- окно ---------- */
   var overlay = null;
   function closeOverlay() { if (overlay) { overlay.remove(); overlay = null; } }
   function openOverlay(wide) {
@@ -61,8 +80,17 @@
     document.body.appendChild(overlay);
     return box;
   }
+  function field(box, label, type, placeholder) {
+    var l = el('label', 'org-lbl', label); box.appendChild(l);
+    var i = type === 'textarea' ? el('textarea', 'org-in') : el('input', 'org-in');
+    if (type !== 'textarea') i.type = type;
+    if (placeholder) i.placeholder = placeholder;
+    box.appendChild(i);
+    return i;
+  }
+  function setMsg(m, text, cls) { m.className = 'org-msg' + (cls ? ' ' + cls : ''); m.textContent = text; }
 
-  /* ---------- окно входа ---------- */
+  /* ---------- вход ---------- */
   function showLogin() {
     var box = openOverlay(false);
     box.appendChild(el('h3', '', 'Вход для организаторов'));
@@ -75,88 +103,221 @@
     row.appendChild(cancel); row.appendChild(go); box.appendChild(row);
 
     function submit() {
-      if (!inp.value) { msg.className = 'org-msg err'; msg.textContent = 'Введите пароль.'; return; }
-      go.disabled = true; msg.className = 'org-msg'; msg.textContent = 'Проверяем…';
-      fetch(API + '/api/admin/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password: inp.value })
-      }).then(function (r) {
-        return r.json().catch(function () { return {}; }).then(function (d) { return { status: r.status, data: d }; });
-      }).then(function (res) {
+      if (!inp.value) { setMsg(msg, 'Введите пароль.', 'err'); return; }
+      go.disabled = true; setMsg(msg, 'Проверяем…');
+      call('/api/admin/login', { method: 'POST', body: { password: inp.value } }).then(function (res) {
         go.disabled = false;
         if (res.data && res.data.ok && res.data.token) {
           saveSession({ token: res.data.token, exp: Date.now() + ((res.data.expiresIn || 28800) - 60) * 1000 });
           showPanel();
         } else {
-          msg.className = 'org-msg err';
-          msg.textContent = res.status === 401 ? 'Неверный пароль.' : 'Не удалось войти. Попробуйте позже.';
+          setMsg(msg, res.status === 401 ? 'Неверный пароль.' : 'Не удалось войти. Попробуйте позже.', 'err');
         }
-      }).catch(function () {
-        go.disabled = false; msg.className = 'org-msg err'; msg.textContent = 'Нет связи с сервером. Проверьте интернет.';
-      });
+      }).catch(function () { go.disabled = false; setMsg(msg, 'Нет связи с сервером. Проверьте интернет.', 'err'); });
     }
     go.onclick = submit;
     inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') submit(); });
     setTimeout(function () { inp.focus(); }, 50);
   }
 
+  /* ---------- ссылка регистрации ---------- */
+  function regLink(slug) { return location.origin + location.pathname + '?reg=' + slug; }
+
   /* ---------- панель ---------- */
   function showPanel() {
     var box = openOverlay(true);
     var head = el('div', 'org-row');
     head.appendChild(el('h3', '', 'Панель организатора'));
-    var out = el('button', 'org-btn ghost', 'Выйти');
-    out.onclick = function () { clearSession(); closeOverlay(); };
-    var close = el('button', 'org-btn ghost', 'Закрыть'); close.onclick = closeOverlay;
     var btns = el('div'); btns.style.display = 'flex'; btns.style.gap = '8px';
-    btns.appendChild(close); btns.appendChild(out); head.appendChild(btns);
-    box.appendChild(head);
-    box.appendChild(el('h3', '', 'Мероприятия'));
-    var list = el('div'); box.appendChild(list);
-    list.appendChild(el('div', 'org-msg', 'Загружаем…'));
+    var close = el('button', 'org-btn ghost small', 'Закрыть'); close.onclick = closeOverlay;
+    var out = el('button', 'org-btn ghost small', 'Выйти'); out.onclick = function () { clearSession(); closeOverlay(); };
+    btns.appendChild(close); btns.appendChild(out); head.appendChild(btns); box.appendChild(head);
 
-    fetch(API + '/api/admin/events', { headers: { Authorization: 'Bearer ' + session.token } })
-      .then(function (r) {
-        if (r.status === 401) { clearSession(); showLogin(); return null; }
-        return r.json();
-      })
-      .then(function (d) {
-        if (!d) return;
-        list.innerHTML = '';
-        var events = (d && d.events) || [];
-        if (!events.length) {
-          list.appendChild(el('div', 'org-msg', 'Пока нет мероприятий. Форму создания добавим следующим шагом.'));
-          return;
-        }
-        events.forEach(function (e) {
-          var it = el('div', 'org-item');
-          it.appendChild(el('b', '', String(e.title || e.name || e.slug || 'Без названия')));
-          var when = e.starts_at || e.start || e.date || '';
-          if (when) it.appendChild(el('div', '', String(when)));
-          if (e.slug) it.appendChild(el('small', '', 'Код ссылки: ' + e.slug));
-          list.appendChild(it);
-        });
-      })
-      .catch(function () {
-        list.innerHTML = '';
-        var m = el('div', 'org-msg err', 'Не удалось загрузить список. Попробуйте позже.');
-        list.appendChild(m);
-      });
+    /* форма создания */
+    var toggle = el('button', 'org-btn', '+ Создать мероприятие');
+    box.appendChild(toggle);
+    var form = el('div'); form.style.display = 'none'; form.style.marginTop = '12px'; box.appendChild(form);
+    var fTitle = field(form, 'Название *', 'text');
+    var fWhen = field(form, 'Дата и время начала (по Омску) *', 'datetime-local');
+    var fVenue = field(form, 'Место', 'text');
+    var fCap = field(form, 'Количество мест (пусто — без ограничения)', 'number');
+    fCap.min = '1'; fCap.step = '1';
+    var fDesc = field(form, 'Описание', 'textarea');
+    var fMsg = el('div', 'org-msg'); form.appendChild(fMsg);
+    var save = el('button', 'org-btn', 'Сохранить'); form.appendChild(save);
+    toggle.onclick = function () { form.style.display = form.style.display === 'none' ? 'block' : 'none'; };
+
+    box.appendChild(el('h4', '', 'Мероприятия'));
+    var list = el('div'); box.appendChild(list);
+
+    save.onclick = function () {
+      if (!fTitle.value.trim() || !fWhen.value) { setMsg(fMsg, 'Заполните название и дату.', 'err'); return; }
+      save.disabled = true; setMsg(fMsg, 'Сохраняем…');
+      call('/api/admin/events', { method: 'POST', auth: true, body: {
+        title: fTitle.value.trim(), startsAt: fWhen.value, venue: fVenue.value.trim(),
+        description: fDesc.value.trim(), capacity: fCap.value === '' ? null : fCap.value
+      } }).then(function (res) {
+        save.disabled = false;
+        if (res.status === 401) { clearSession(); showLogin(); return; }
+        if (res.data && res.data.ok) {
+          setMsg(fMsg, 'Мероприятие создано.', 'ok');
+          fTitle.value = ''; fWhen.value = ''; fVenue.value = ''; fCap.value = ''; fDesc.value = '';
+          loadList(list);
+        } else { setMsg(fMsg, (res.data && res.data.error) || 'Не удалось сохранить.', 'err'); }
+      }).catch(function () { save.disabled = false; setMsg(fMsg, 'Нет связи с сервером.', 'err'); });
+    };
+
+    loadList(list);
   }
 
-  function onOrgClick() {
-    loadSession();
-    if (session) showPanel(); else showLogin();
+  function loadList(list) {
+    list.innerHTML = ''; list.appendChild(el('div', 'org-msg', 'Загружаем…'));
+    call('/api/admin/events', { auth: true }).then(function (res) {
+      if (res.status === 401) { clearSession(); showLogin(); return; }
+      list.innerHTML = '';
+      var events = (res.data && res.data.events) || [];
+      if (!events.length) { list.appendChild(el('div', 'org-msg', 'Пока нет мероприятий.')); return; }
+      events.forEach(function (e) { list.appendChild(eventItem(e)); });
+    }).catch(function () {
+      list.innerHTML = ''; list.appendChild(el('div', 'org-msg err', 'Не удалось загрузить список. Попробуйте позже.'));
+    });
+  }
+
+  function eventItem(e) {
+    var it = el('div', 'org-item');
+    it.appendChild(el('b', '', e.title));
+    it.appendChild(el('div', 'meta', fmtDate(e.starts_at) + (e.venue ? ' · ' + e.venue : '')));
+    it.appendChild(el('div', 'meta', 'Записано: ' + (e.registered || 0) + (e.capacity ? ' из ' + e.capacity : ' (без ограничения мест)')));
+    var link = regLink(e.slug);
+    var inp = el('input', 'org-in'); inp.readOnly = true; inp.value = link;
+    inp.addEventListener('focus', function () { inp.select(); });
+    it.appendChild(inp);
+    var row = el('div', 'org-row'); row.style.marginBottom = '0';
+    var copy = el('button', 'org-btn small', 'Копировать ссылку');
+    copy.onclick = function () {
+      var done = function () { copy.textContent = 'Скопировано'; setTimeout(function () { copy.textContent = 'Копировать ссылку'; }, 1500); };
+      try { navigator.clipboard.writeText(link).then(done, function () { inp.select(); }); } catch (err) { inp.select(); }
+    };
+    var who = el('button', 'org-btn small ghost', 'Участники');
+    who.onclick = function () { showAttendees(e); };
+    row.appendChild(copy); row.appendChild(who); it.appendChild(row);
+    return it;
+  }
+
+  /* ---------- участники ---------- */
+  function showAttendees(e) {
+    var box = openOverlay(true);
+    var head = el('div', 'org-row');
+    head.appendChild(el('h3', '', 'Участники'));
+    var back = el('button', 'org-btn ghost small', '← Назад'); back.onclick = showPanel;
+    head.appendChild(back); box.appendChild(head);
+    box.appendChild(el('div', 'meta', e.title + ' · ' + fmtDate(e.starts_at)));
+    var body = el('div'); box.appendChild(body);
+    body.appendChild(el('div', 'org-msg', 'Загружаем…'));
+    call('/api/admin/events/' + e.slug + '/registrations', { auth: true }).then(function (res) {
+      if (res.status === 401) { clearSession(); showLogin(); return; }
+      body.innerHTML = '';
+      var rows = (res.data && res.data.registrations) || [];
+      if (!rows.length) { body.appendChild(el('div', 'org-msg', 'Пока никто не записался.')); return; }
+      var active = rows.filter(function (r) { return r.status === 'registered'; }).length;
+      body.appendChild(el('div', 'org-msg', 'Записано: ' + active + ' · отменили: ' + (rows.length - active)));
+      var wrap = el('div'); wrap.style.overflowX = 'auto';
+      var t = el('table', 'org-tbl');
+      var hr = el('tr');
+      ['Имя', 'Телефон', 'Почта', 'Статус', 'Когда'].forEach(function (h) { hr.appendChild(el('th', '', h)); });
+      t.appendChild(hr);
+      rows.forEach(function (r) {
+        var tr = el('tr'); var cancelled = r.status !== 'registered';
+        [r.name, r.phone, r.email || '—', cancelled ? 'отменил' : 'записан', fmtDate(r.created_at)].forEach(function (v) {
+          tr.appendChild(el('td', cancelled ? 'off' : '', v));
+        });
+        t.appendChild(tr);
+      });
+      wrap.appendChild(t); body.appendChild(wrap);
+    }).catch(function () { body.innerHTML = ''; body.appendChild(el('div', 'org-msg err', 'Не удалось загрузить участников.')); });
+  }
+
+  /* ---------- страница регистрации посетителя (?reg=код) ---------- */
+  function showRegistration(slug) {
+    var box = openOverlay(false);
+    var body = el('div'); box.appendChild(body);
+    var close = el('button', 'org-btn ghost small', 'К афише'); close.onclick = closeOverlay;
+    body.appendChild(el('div', 'org-msg', 'Загружаем…'));
+
+    function savedToken() { try { return localStorage.getItem(CANCEL_STORE + slug) || ''; } catch (e) { return ''; } }
+    function saveToken(t) { try { localStorage.setItem(CANCEL_STORE + slug, t); } catch (e) {} }
+    function dropToken() { try { localStorage.removeItem(CANCEL_STORE + slug); } catch (e) {} }
+
+    function finish(text) {
+      body.innerHTML = '';
+      body.appendChild(el('h3', '', text));
+      var row = el('div', 'org-row'); row.appendChild(close); body.appendChild(row);
+    }
+
+    function registered(info, token) {
+      body.innerHTML = '';
+      body.appendChild(el('h3', '', 'Вы записаны'));
+      body.appendChild(el('div', 'meta', info.title + ' · ' + fmtDate(info.starts_at) + (info.venue ? ' · ' + info.venue : '')));
+      var m = el('div', 'org-msg'); body.appendChild(m);
+      var row = el('div', 'org-row');
+      var cancel = el('button', 'org-btn ghost', 'Отменить регистрацию');
+      cancel.onclick = function () {
+        cancel.disabled = true;
+        call('/api/registrations/cancel', { method: 'POST', body: { cancelToken: token } }).then(function (res) {
+          if (res.data && res.data.ok) { dropToken(); finish('Регистрация отменена'); }
+          else { dropToken(); finish((res.data && res.data.error) || 'Регистрация не найдена или уже отменена'); }
+        }).catch(function () { cancel.disabled = false; setMsg(m, 'Нет связи с сервером.', 'err'); });
+      };
+      row.appendChild(close); row.appendChild(cancel); body.appendChild(row);
+    }
+
+    function form(info, available) {
+      body.innerHTML = '';
+      body.appendChild(el('h3', '', info.title));
+      body.appendChild(el('div', 'meta', fmtDate(info.starts_at) + (info.venue ? ' · ' + info.venue : '')));
+      if (info.description) { var d = el('p', '', info.description); d.style.whiteSpace = 'pre-line'; body.appendChild(d); }
+      if (available !== null) body.appendChild(el('div', 'org-msg', 'Свободных мест: ' + available));
+      var n = field(body, 'Имя *', 'text'); n.autocomplete = 'name';
+      var p = field(body, 'Телефон *', 'tel'); p.autocomplete = 'tel';
+      var em = field(body, 'Почта (необязательно)', 'email'); em.autocomplete = 'email';
+      var m = el('div', 'org-msg'); body.appendChild(m);
+      var row = el('div', 'org-row');
+      var go = el('button', 'org-btn', 'Записаться');
+      row.appendChild(close); row.appendChild(go); body.appendChild(row);
+      go.onclick = function () {
+        if (!n.value.trim() || !p.value.trim()) { setMsg(m, 'Укажите имя и телефон.', 'err'); return; }
+        go.disabled = true; setMsg(m, 'Записываем…');
+        call('/api/events/' + slug, { method: 'POST', body: { name: n.value.trim(), phone: p.value.trim(), email: em.value.trim() } }).then(function (res) {
+          go.disabled = false;
+          if (res.data && res.data.ok) { saveToken(res.data.cancelToken); registered(info, res.data.cancelToken); }
+          else { setMsg(m, (res.data && res.data.error) || 'Не удалось записаться.', 'err'); }
+        }).catch(function () { go.disabled = false; setMsg(m, 'Нет связи с сервером.', 'err'); });
+      };
+    }
+
+    call('/api/events/' + slug).then(function (res) {
+      if (!res.data || !res.data.event) { finish('Мероприятие не найдено'); return; }
+      var info = res.data.event, available = res.data.available;
+      var token = savedToken();
+      if (token) { registered(info, token); return; }
+      if (info.status !== 'active') { finish('Регистрация на это мероприятие закрыта'); return; }
+      if (available !== null && available <= 0) { finish('Свободных мест больше нет'); return; }
+      form(info, available);
+    }).catch(function () { finish('Не удалось загрузить мероприятие. Попробуйте позже.'); });
   }
 
   /* ---------- ссылка внизу афиши ---------- */
+  function onOrgClick() { loadSession(); if (session) showPanel(); else showLogin(); }
+
   var foot = document.querySelector('.foot');
-  if (!foot) return;
-  var wrap = el('div');
-  var link = el('button', 'org-link', 'Для организаторов');
-  link.type = 'button';
-  link.onclick = onOrgClick;
-  wrap.appendChild(link);
-  foot.appendChild(wrap);
+  if (foot) {
+    var wrap = el('div');
+    var link = el('button', 'org-link', 'Для организаторов');
+    link.type = 'button'; link.onclick = onOrgClick;
+    wrap.appendChild(link); foot.appendChild(wrap);
+  }
+
+  /* ссылка вида ...?reg=код открывает регистрацию на мероприятие */
+  var m = /[?&]reg=([A-Za-z0-9]+)/.exec(location.search);
+  if (m) showRegistration(m[1]);
 })();
