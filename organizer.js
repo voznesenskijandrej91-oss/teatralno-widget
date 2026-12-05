@@ -204,7 +204,26 @@
       list.innerHTML = '';
       var events = (res.data && res.data.events) || [];
       if (!events.length) { list.appendChild(el('div', 'org-msg', 'Пока нет мероприятий.')); return; }
-      events.forEach(function (e) { list.appendChild(eventItem(e)); });
+      /* в архив уходят отменённые и прошедшие (больше 6 часов назад) мероприятия; в базе они остаются навсегда */
+      var now = Date.now();
+      var when = function (e) { return Date.parse(e.starts_at) || 0; };
+      var isOld = function (e) { return e.status === 'cancelled' || (when(e) && when(e) < now - 6 * 3600 * 1000); };
+      var current = events.filter(function (e) { return !isOld(e); }).sort(function (a, b) { return when(a) - when(b); });
+      var archive = events.filter(isOld).sort(function (a, b) { return when(b) - when(a); });
+      if (!current.length) list.appendChild(el('div', 'org-msg', 'Нет предстоящих мероприятий.'));
+      current.forEach(function (e) { list.appendChild(eventItem(e)); });
+      if (archive.length) {
+        var shelf = el('div'); shelf.style.display = 'none';
+        archive.forEach(function (e) { shelf.appendChild(eventItem(e)); });
+        var tog = el('button', 'org-btn ghost small', 'Архив (' + archive.length + ')');
+        tog.style.marginTop = '12px';
+        tog.onclick = function () {
+          var open = shelf.style.display === 'none';
+          shelf.style.display = open ? 'block' : 'none';
+          tog.textContent = (open ? 'Скрыть архив (' : 'Архив (') + archive.length + ')';
+        };
+        list.appendChild(tog); list.appendChild(shelf);
+      }
     }).catch(function () {
       list.innerHTML = ''; list.appendChild(el('div', 'org-msg err', 'Не удалось загрузить список. Попробуйте позже.'));
     });
