@@ -13,6 +13,7 @@
   var VK_GROUP = (/[?&]vk_group_id=(\d+)/.exec(location.search) || [0, '218594573'])[1];
   var VK_APP_LINK = 'https://vk.ru/app54872044_-218594573';
   var MAX_APP_LINK = 'https://max.ru/se14792910_bot?startapp=';
+  var TG_BOT_LINK = 'https://t.me/teatralno_omsk_bot?start=';
   function platformInfo() {
     try {
       if (isVk) {
@@ -234,6 +235,7 @@
     linkRow(it, 'Ссылка для браузера', regLink(e.slug));
     linkRow(it, 'Ссылка для ВК (работает после подключения к основной афише)', VK_APP_LINK + '#reg_' + e.slug);
     linkRow(it, 'Ссылка для MAX (работает после подключения к основной афише)', MAX_APP_LINK + 'reg_' + e.slug);
+    linkRow(it, 'Ссылка для Telegram (работает после подключения к основной афише и обновления бота)', TG_BOT_LINK + 'reg_' + e.slug);
     var row = el('div', 'org-row'); row.style.marginBottom = '0';
     var edit = el('button', 'org-btn small', 'Изменить'); edit.onclick = function () { showEdit(e); };
     var who = el('button', 'org-btn small ghost', 'Участники'); who.onclick = function () { showAttendees(e); };
