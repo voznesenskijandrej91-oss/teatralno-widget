@@ -38,41 +38,51 @@ def meta(soup, *keys):
     return ""
 
 def extract_description(soup):
-    """Read editorial Tilda text blocks following the description section heading."""
+    """Extract the longest editorial section, avoiding the hero subtitle.
+
+    Tilda repeats section labels in both the hero and the body. The first
+    matching label can therefore be followed by a short subtitle; evaluate
+    every matching label and keep the substantial editorial text block.
+    """
     section_names = {"о программе", "о спектакле", "о постановке", "о концерте"}
     stop_names = {
         "творческая группа", "о спектакле в сми", "о концерте в сми",
         "о постановке в сми", "о театре", "галерея", "купить билет",
         "ближайшие события", "другие спектакли",
     }
-    # Tilda pages commonly render headings and paragraphs as .tn-atom divs,
-    # not semantic h2/p elements. Keep DOM order and deduplicate nested text.
-    nodes = soup.select(".tn-atom, p, h1, h2, h3, h4, h5, h6")
-    values = []
+
+    # Keep only outer Tilda text atoms; nested .tn-atom nodes duplicate text.
+    nodes = soup.select(".tn-atom")
+    atoms = []
     for node in nodes:
         if node.find_parent(class_="tn-atom"):
             continue
         value = clean(node.get_text(" ", strip=True))
         if value:
-            values.append(value)
-    active = False
-    parts = []
-    seen = set()
-    for value in values:
+            atoms.append(value)
+
+    candidates = []
+    for index, value in enumerate(atoms):
         normalized = value.lower().replace("ё", "е")
-        if normalized in section_names:
-            if active and parts:
+        if normalized not in section_names:
+            continue
+        parts = []
+        seen = set()
+        for following in atoms[index + 1:]:
+            key = following.lower().replace("ё", "е")
+            if key in section_names or key in stop_names:
                 break
-            active = True
-            continue
-        if active and normalized in stop_names:
-            break
-        if not active:
-            continue
-        if value not in seen and normalized not in {"поделиться", "подробнее"}:
-            seen.add(value)
-            parts.append(value)
-    return clean(" ".join(parts))
+            if key in {"поделиться", "подробнее"}:
+                continue
+            if following not in seen:
+                seen.add(following)
+                parts.append(following)
+        candidate = clean(" ".join(parts))
+        # A one-line subtitle is not an editorial description.
+        if len(candidate) >= 80:
+            candidates.append(candidate)
+
+    return max(candidates, key=len) if candidates else ""
 
 def discover():
     found = set()
