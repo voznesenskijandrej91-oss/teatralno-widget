@@ -171,6 +171,8 @@ def main():
     result = sorted(unique.values(),key=lambda e:(e["kind"]!="once",e["start"] or "",e["title"].casefold()))
     output.write_text(json.dumps(result,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
     print(f"Updated events.json: {len(result)} events; {sum(e['category']=='concert' for e in result)} concerts; {sum(e['category']=='audio' for e in result)} audio performances. Previous catalogue: {len(previous)}.")
+    for event in result:
+        print(f"EVENT | {event['kind']} | {event['category']} | {event['start'] or event['when_text']} | {event['title']}")
 
 if __name__ == "__main__":
     main()
