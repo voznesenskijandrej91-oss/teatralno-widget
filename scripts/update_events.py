@@ -38,23 +38,17 @@ def meta(soup, *keys):
     return ""
 
 def extract_description(soup):
-    """Read editorial copy under the page's programme/performance heading."""
+    """Collect only editorial paragraphs until the next page section."""
     section_names = {"о программе", "о спектакле", "о постановке", "о концерте"}
     for heading in soup.find_all(["h2", "h3", "h4"]):
         heading_text = clean(heading.get_text(" ", strip=True)).lower().replace("ё", "е")
         if heading_text not in section_names:
             continue
         parts = []
-        for node in heading.find_all_next(["h2", "h3", "h4", "p", "div"]):
-            if node.name in ("h2", "h3", "h4"):
+        for node in heading.find_all_next(["h1", "h2", "h3", "h4", "h5", "h6", "p"]):
+            if node.name in ("h1", "h2", "h3", "h4", "h5", "h6"):
                 break
-            classes = set(node.get("class", []))
-            is_text_block = node.name == "p" or bool(classes & {"t-text", "t-descr", "t069__descr", "t050__descr"})
-            if not is_text_block:
-                continue
             if node.find_parent("p"):
-                continue
-            if any(set(parent.get("class", [])) & {"t-text", "t-descr", "t069__descr", "t050__descr"} for parent in node.parents if parent is not heading):
                 continue
             value = clean(node.get_text(" ", strip=True))
             if value and value not in parts:
