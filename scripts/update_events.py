@@ -1,0 +1,180 @@
+#!/usr/bin/env python3
+"""Build events.json from Teatralno's public event pages.
+
+Only event detail pages linked from the public catalogue roots are considered.
+A failed or empty scrape never replaces the last good catalogue.
+"""
+from __future__ import annotations
+import json, re, sys, time
+from datetime import datetime
+from zoneinfo import ZoneInfo
+from pathlib import Path
+from urllib.parse import urljoin, urlparse
+import requests
+from bs4 import BeautifulSoup
+
+ROOTS = ("https://teatralno.ru/", "https://play.teatralno.ru/")
+ALLOWED_HOSTS = {"teatralno.ru", "www.teatralno.ru", "play.teatralno.ru"}
+HEADERS = {"User-Agent": "TeatralnoAfishaBot/1.0"}
+MONTHS = {"января":1,"февраля":2,"марта":3,"апреля":4,"мая":5,"июня":6,"июля":7,"августа":8,"сентября":9,"октября":10,"ноября":11,"декабря":12}
+SKIP = {"about","contacts","contact","privacy","sert","gift","spect","afisha","projects","search",
+        "december","january","february","march","april","may","june","july","august","september","october","november",
+        "archangelsk","moscow","saint_petersburg"}
+
+def clean(value):
+    return re.sub(r"\s+", " ", (value or "").replace("\xa0", " ")).strip()
+
+def get(url):
+    response = requests.get(url, headers=HEADERS, timeout=30)
+    response.raise_for_status()
+    response.encoding = response.apparent_encoding or "utf-8"
+    return BeautifulSoup(response.text, "html.parser")
+
+def meta(soup, *keys):
+    for key in keys:
+        tag = soup.find("meta", attrs={"property":key}) or soup.find("meta", attrs={"name":key})
+        if tag and tag.get("content"):
+            return clean(tag["content"])
+    return ""
+
+def discover():
+    found = set()
+    for root in ROOTS:
+        soup = get(root)
+        for a in soup.select("a[href]"):
+            raw = a.get("href", "").strip()
+            if not raw or raw.startswith(("mailto:", "tel:", "javascript:")):
+                continue
+            url = urljoin(root, raw).split("#")[0].split("?")[0].rstrip("/")
+            parsed = urlparse(url)
+            if parsed.scheme not in ("http","https") or parsed.netloc.lower() not in ALLOWED_HOSTS:
+                continue
+            slug = parsed.path.strip("/").split("/")[-1].lower()
+            if not slug or slug in SKIP or parsed.path in ("","/"):
+                continue
+            found.add(url)
+    return sorted(found)
+
+def extract_date(text):
+    now = datetime.now(ZoneInfo("Asia/Omsk")).replace(tzinfo=None)
+    pattern = re.compile(
+        r"(?<!\d)(\d{1,2})\s+(января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)"
+        r"(?:\s*\([^)]{1,12}\))?(?:\s+[а-яё]{2,3})?(?:\s*,?\s*(?:в\s*)?(\d{1,2}:\d{2}))?", re.I)
+    candidates = []
+    for match in pattern.finditer(text):
+        day, month_name, clock = match.groups()
+        hour, minute = map(int, clock.split(":")) if clock else (0,0)
+        try:
+            dt = datetime(now.year, MONTHS[month_name.lower()], int(day), hour, minute)
+            if dt.date() < now.date():
+                if now.month >= 10 and dt.month <= 3 and dt.month < now.month:
+                    dt = dt.replace(year=now.year + 1)
+                else:
+                    continue
+            if dt >= now.replace(hour=0,minute=0,second=0,microsecond=0):
+                candidates.append(dt)
+        except ValueError:
+            pass
+    return min(candidates) if candidates else None
+
+def extract_event(url):
+    soup = get(url)
+    h1 = soup.find("h1")
+    h1_title = clean(h1.get_text(" ",strip=True) if h1 else "")
+    og_title = meta(soup,"og:title","twitter:title")
+    # Некоторые шаблоны сайта выводят в H1 название раздела, а не события.
+    if not h1_title or re.fullmatch(r"о\s+(?:спектакле|концерте)", h1_title, re.I):
+        title = re.sub(r"\s*\(\d+\+\)\s*$", "", og_title).strip() or h1_title
+    else:
+        title = h1_title
+    if not title:
+        return None
+    description = meta(soup,"og:description","description","twitter:description")
+    image = meta(soup,"og:image","twitter:image")
+    if image:
+        image = urljoin(url,image)
+    text = clean(soup.get_text(" ",strip=True))
+    age_match = re.search(r"\b(0|6|12|16|18)\s*\+",text)
+    duration_match = re.search(r"(?:(?:продолжительность|длительность)\s*)?(\d{1,2})\s*(?:час(?:а|ов)?|ч)\s*(?:(\d{1,2})\s*мин)?|(\d{1,2})\s*минут",text,re.I)
+    clock_duration = re.search(r"(?:продолжительность|длительность)\s*(\d{1,2}):(\d{2})",text,re.I)
+    duration = ""
+    if clock_duration:
+        duration = f"{int(clock_duration.group(1))}:{int(clock_duration.group(2)):02d}"
+    if duration_match and not duration:
+        if duration_match.group(1):
+            duration = f"{int(duration_match.group(1))}:{int(duration_match.group(2) or 0):02d}"
+        elif duration_match.group(3):
+            duration = f"0:{int(duration_match.group(3)):02d}"
+    dt = extract_date(text)
+    recurring = ""
+    for pattern in (r"(?:Кажд\w+|По будням|По выходным)[^.!?]{0,120}", r"Каждые\s+(?:Пн|Вт|Ср|Чт|Пт|Сб|Вс)[^.!?]{0,120}"):
+        matches = re.findall(pattern,text,re.I)
+        if matches:
+            recurring = clean(matches[0])
+            break
+    host = urlparse(url).netloc.lower()
+    is_audio = host == "play.teatralno.ru"
+    subtitle = ""
+    if h1:
+        node = h1.find_next(["h2","h3"])
+        if node:
+            subtitle = clean(node.get_text(" ",strip=True))
+    # Концерт определяем по названию, описанию или заголовку раздела.
+    # Не ищем слово во всём тексте: «Концерт-холл» может быть только площадкой спектакля.
+    section_headings = " ".join(clean(node.get_text(" ",strip=True))
+                                for node in soup.find_all(["h2","h3","h4"]))
+    is_concert = bool(
+        re.search(r"концерт", title+" "+description+" "+subtitle, re.I)
+        or re.search(r"\bо\s+концерте\b", text, re.I)
+    )
+    if is_audio and recurring:
+        kind, start, when_text = "recurring", None, recurring
+    elif dt:
+        kind, start = "once", dt.strftime("%Y-%m-%dT%H:%M:%S")
+        when_text = f"{dt.day} {list(MONTHS)[dt.month-1]} в {dt:%H:%M}"
+    elif recurring:
+        kind, start, when_text = "recurring", None, recurring
+    else:
+        return None
+    venue = ""
+    for marker in ("Концерт-холл","Областной Дом ветеранов","Дом ветеранов","ДК ","Дендросад","Ротонда","Парк","парк","Трамвай","сквер","кафе","улица","ул."):
+        pos = text.lower().find(marker.lower())
+        if pos >= 0:
+            venue = clean(text[pos:pos+120])
+            break
+    return {"url":url,"title":title,"subtitle":subtitle,"venue":venue,
+            "age":age_match.group(0).replace(" ","") if age_match else "",
+            "duration":duration,"when_text":when_text,"kind":kind,"start":start,
+            "image":image,"description":description,
+            "category":"audio" if is_audio else ("concert" if is_concert else "performance")}
+
+def main():
+    output = Path("events.json")
+    previous = json.loads(output.read_text(encoding="utf-8")) if output.exists() else []
+    urls = discover()
+    if not urls:
+        raise RuntimeError("No event pages discovered; existing events.json was left untouched.")
+    events = []
+    failed_pages = []
+    for url in urls:
+        try:
+            event = extract_event(url)
+            if event:
+                events.append(event)
+        except Exception as exc:
+            failed_pages.append(url)
+            print(f"Failed to read {url}: {exc}",file=sys.stderr)
+        time.sleep(0.2)
+    if failed_pages:
+        raise RuntimeError(f"{len(failed_pages)} pages failed; existing events.json was left untouched.")
+    if not events:
+        raise RuntimeError("No current event pages parsed; existing events.json was left untouched.")
+    unique = {e["url"].rstrip("/"):e for e in events}
+    result = sorted(unique.values(),key=lambda e:(e["kind"]!="once",e["start"] or "",e["title"].casefold()))
+    output.write_text(json.dumps(result,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+    print(f"Updated events.json: {len(result)} events; {sum(e['category']=='concert' for e in result)} concerts; {sum(e['category']=='audio' for e in result)} audio performances. Previous catalogue: {len(previous)}.")
+    for event in result:
+        print(f"EVENT | {event['kind']} | {event['category']} | {event['start'] or event['when_text']} | {event['title']}")
+
+if __name__ == "__main__":
+    main()
