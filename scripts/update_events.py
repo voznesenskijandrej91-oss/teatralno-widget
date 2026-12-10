@@ -37,6 +37,33 @@ def meta(soup, *keys):
             return clean(tag["content"])
     return ""
 
+def extract_description(soup):
+    """Read editorial copy under the page's programme/performance heading."""
+    section_names = {"о программе", "о спектакле", "о постановке", "о концерте"}
+    for heading in soup.find_all(["h2", "h3", "h4"]):
+        heading_text = clean(heading.get_text(" ", strip=True)).lower().replace("ё", "е")
+        if heading_text not in section_names:
+            continue
+        parts = []
+        for node in heading.find_all_next(["h2", "h3", "h4", "p", "div"]):
+            if node.name in ("h2", "h3", "h4"):
+                break
+            classes = set(node.get("class", []))
+            is_text_block = node.name == "p" or bool(classes & {"t-text", "t-descr", "t069__descr", "t050__descr"})
+            if not is_text_block:
+                continue
+            if node.find_parent("p"):
+                continue
+            if any(set(parent.get("class", [])) & {"t-text", "t-descr", "t069__descr", "t050__descr"} for parent in node.parents if parent is not heading):
+                continue
+            value = clean(node.get_text(" ", strip=True))
+            if value and value not in parts:
+                parts.append(value)
+        if parts:
+            return clean(" ".join(parts))
+    # SEO metadata is intentionally not used as a fallback.
+    return ""
+
 def discover():
     found = set()
     for root in ROOTS:
@@ -66,10 +93,13 @@ def extract_date(text):
         hour, minute = map(int, clock.split(":")) if clock else (0,0)
         try:
             dt = datetime(now.year, MONTHS[month_name.lower()], int(day), hour, minute)
-            # Dates on event pages often omit the year. If this year's
-            # occurrence has passed, treat it as the next annual occurrence.
+            # Roll over only when the omitted-year date is in an earlier month.
+            # Past dates within the current month are treated as expired.
             if dt.date() < now.date():
-                dt = dt.replace(year=now.year + 1)
+                if dt.month < now.month:
+                    dt = dt.replace(year=now.year + 1)
+                else:
+                    continue
             if dt >= now.replace(hour=0,minute=0,second=0,microsecond=0):
                 candidates.append(dt)
         except ValueError:
@@ -88,7 +118,7 @@ def extract_event(url):
         title = h1_title
     if not title:
         return None
-    description = meta(soup,"og:description","description","twitter:description")
+    description = extract_description(soup)
     image = meta(soup,"og:image","twitter:image")
     if image:
         image = urljoin(url,image)
