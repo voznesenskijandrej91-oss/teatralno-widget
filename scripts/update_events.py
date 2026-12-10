@@ -38,60 +38,82 @@ def meta(soup, *keys):
     return ""
 
 def extract_description(soup):
-    """Extract the longest editorial section, avoiding the hero subtitle.
-
-    Tilda repeats section labels in both the hero and the body. The first
-    matching label can therefore be followed by a short subtitle; evaluate
-    every matching label and keep the substantial editorial text block.
-    """
+    """Read only the editorial section body, stopping at the next page section."""
     section_names = {"о программе", "о спектакле", "о постановке", "о концерте"}
     stop_names = {
         "творческая группа", "о спектакле в сми", "о концерте в сми",
         "о постановке в сми", "о театре", "галерея", "купить билет",
-        "ближайшие события", "другие спектакли",
+        "ближайшие события", "другие спектакли", "режиссер", "режиссёр",
     }
-
-    # Keep only outer Tilda text atoms; nested .tn-atom nodes duplicate text.
-    nodes = soup.select(".tn-atom")
-    atoms = []
-    for node in nodes:
-        if node.find_parent(class_="tn-atom"):
-            continue
-        value = clean(node.get_text(" ", strip=True))
-        if value:
-            atoms.append(value)
-
+    lines = [clean(x) for x in soup.get_text("\n", strip=True).splitlines()]
+    lines = [x for x in lines if x]
     candidates = []
-    for index, value in enumerate(atoms):
-        normalized = value.lower().replace("ё", "е")
-        if normalized not in section_names:
+    for i, line in enumerate(lines):
+        key = line.lower().replace("ё", "е").strip(" #")
+        if key not in section_names:
             continue
         parts = []
-        seen = set()
-        for following in atoms[index + 1:]:
-            key = following.lower().replace("ё", "е")
-            if key in section_names or key in stop_names:
+        for item in lines[i + 1:]:
+            normalized = item.lower().replace("ё", "е").strip(" #")
+            if normalized in section_names or normalized in stop_names:
                 break
-            if key in {"поделиться", "подробнее"}:
+            if normalized in {"поделиться", "подробнее", "купить билет"}:
                 continue
-            if following not in seen:
-                seen.add(following)
-                parts.append(following)
+            if re.search(r"^(?:20-90-26|ип\s|огрнип|инн\s)", item, re.I):
+                break
+            if item not in parts:
+                parts.append(item)
         candidate = clean(" ".join(parts))
-        # A one-line subtitle is not an editorial description.
-        if len(candidate) >= 80:
+        candidate = re.split(
+            r"\s+(?:«?Трамплин»?\s*[—-]\s*медиа|Сетевое издание|Автор:|Фото:|www\.)",
+            candidate, maxsplit=1, flags=re.I
+        )[0]
+        if len(candidate) >= 100:
             candidates.append(candidate)
-
     if not candidates:
         return ""
-    description = max(candidates, key=len)
-    # Remove publication credits that some Tilda pages append to the final paragraph.
-    description = re.split(
-        r"\\s+(?:«?Трамплин»?\\s*[—-]\\s*медиа|Сетевое издание|Автор:|Фото:|www\\.)",
-        description, maxsplit=1, flags=re.I
-    )[0]
-    return clean(description)
+    candidate = max(candidates, key=len)
+    return candidate if is_editorial_description(candidate) else ""
 
+
+def is_editorial_description(value):
+    value = clean(value)
+    if len(value) < 100:
+        return False
+    if re.search(
+        r"(?:купить билеты|билеты и расписание|купить билет|афиша на сайте|\||"
+        r"отзыв\s+зрителя|хотите\s+оставить\s+отзыв|оставить\s+отзыв)",
+        value, re.I
+    ):
+        return False
+    return True
+
+def extract_venue(soup):
+    """Extract venue/address lines only; never append following section text."""
+    lines = [clean(x) for x in soup.get_text("\n", strip=True).splitlines()]
+    lines = [x for x in lines if x]
+    venue_names = (
+        "Концерт-холл РЦСО", "Областной Дом ветеранов", "Дом ветеранов",
+        "ДК Красной Гвардии", "ДК «Рубин»", "Дендросад",
+        "Парк", "сквер", "Трамвайное депо", "кафе",
+    )
+    stop = re.compile(r"^(?:о\s+(?:постановке|спектакле|концерте|театре)|творческая группа|купить билет)$", re.I)
+    address = re.compile(r"^(?:ул\.?(?=\s)|улица\b|проспект\b|переулок\b|набережная\b|площадь\b)", re.I)
+    for i, line in enumerate(lines):
+        if stop.match(line):
+            continue
+        name = next((v for v in venue_names if line.lower().startswith(v.lower())), None)
+        if not name:
+            continue
+        venue = line[len(name):].strip(" ,—-")
+        if not venue:
+            venue = name
+        if i + 1 < len(lines) and address.match(lines[i + 1]):
+            venue = clean(venue + ", " + lines[i + 1])
+        # Strip any accidental section heading or text appended to a venue line.
+        venue = re.split(r"\s+(?:О постановке|О спектакле|О концерте|О театре|Творческая группа)\b", venue, maxsplit=1, flags=re.I)[0]
+        return clean(venue)
+    return ""
 def discover():
     found = set()
     for root in ROOTS:
@@ -134,6 +156,23 @@ def extract_date(text):
             pass
     return min(candidates) if candidates else None
 
+def extract_recurring(soup):
+    """Return only the recurrence schedule, excluding duration/age/meeting metadata."""
+    lines = [clean(x) for x in soup.get_text("\n", strip=True).splitlines()]
+    stop = r"(?:Продолжительность|Протяжённость|Число оборотов|Рекомендуемый возраст|Старт от|Точка сбора)"
+    for line in lines:
+        match = re.match(
+            rf"^(Кажд\w+\s+.*?)(?=\s+{stop}\b|$)",
+            line, flags=re.I
+        )
+        if match:
+            return clean(match.group(1))[:120]
+        match = re.match(r"^(По будням|По выходным)(?:\s+[^.!?]{0,80})?", line, flags=re.I)
+        if match:
+            return clean(match.group(0))[:120]
+    return ""
+
+
 def extract_event(url):
     soup = get(url)
     h1 = soup.find("h1")
@@ -163,12 +202,7 @@ def extract_event(url):
         elif duration_match.group(3):
             duration = f"0:{int(duration_match.group(3)):02d}"
     dt = extract_date(text)
-    recurring = ""
-    for pattern in (r"(?:Кажд\w+|По будням|По выходным)[^.!?]{0,120}", r"Каждые\s+(?:Пн|Вт|Ср|Чт|Пт|Сб|Вс)[^.!?]{0,120}"):
-        matches = re.findall(pattern,text,re.I)
-        if matches:
-            recurring = clean(matches[0])
-            break
+    recurring = extract_recurring(soup)
     host = urlparse(url).netloc.lower()
     is_audio = host == "play.teatralno.ru"
     subtitle = ""
@@ -176,6 +210,8 @@ def extract_event(url):
         node = h1.find_next(["h2","h3"])
         if node:
             subtitle = clean(node.get_text(" ",strip=True))
+    if subtitle.lower().replace("ё", "е") in {"о спектакле", "о постановке", "о концерте", "о программе"}:
+        subtitle = ""
     # Концерт определяем по названию, описанию или заголовку раздела.
     # Не ищем слово во всём тексте: «Концерт-холл» может быть только площадкой спектакля.
     section_headings = " ".join(clean(node.get_text(" ",strip=True))
@@ -193,12 +229,7 @@ def extract_event(url):
         kind, start, when_text = "recurring", None, recurring
     else:
         return None
-    venue = ""
-    for marker in ("Концерт-холл","Областной Дом ветеранов","Дом ветеранов","ДК ","Дендросад","Ротонда","Парк","парк","Трамвай","сквер","кафе","улица","ул."):
-        pos = text.lower().find(marker.lower())
-        if pos >= 0:
-            venue = clean(text[pos:pos+120])
-            break
+    venue = extract_venue(soup)
     return {"url":url,"title":title,"subtitle":subtitle,"venue":venue,
             "age":age_match.group(0).replace(" ","") if age_match else "",
             "duration":duration,"when_text":when_text,"kind":kind,"start":start,
@@ -221,12 +252,17 @@ def main():
                 # Never erase a previously populated description when a page
                 # temporarily omits its editorial block or changes its markup.
                 old = previous_by_url.get(url.rstrip("/"))
-                if old and len(event.get("description", "")) < 80:
-                    # A short hero subtitle is not a replacement for a real
-                    # editorial description already present in the catalogue.
+                if old:
+                    # Keep verified catalogue fields whenever page parsing
+                    # returns an empty or non-editorial value.
                     old_description = old.get("description", "")
-                    if len(old_description) >= 80:
+                    if not is_editorial_description(event.get("description", "")) and is_editorial_description(old_description):
                         event["description"] = old_description
+                    if not clean(event.get("venue", "")) and clean(old.get("venue", "")):
+                        event["venue"] = old["venue"]
+                    old_subtitle = clean(old.get("subtitle", ""))
+                    if event.get("subtitle", "").strip().lower() in {"", "точка сбора", "о спектакле", "о постановке", "о концерте", "о программе"} and old_subtitle.lower() not in {"", "точка сбора", "о спектакле", "о постановке", "о концерте", "о программе"}:
+                        event["subtitle"] = old_subtitle
                 events.append(event)
         except Exception as exc:
             failed_pages.append(url)
@@ -245,6 +281,7 @@ def main():
     print(f"Updated events.json: {len(result)} events; {sum(e['category']=='concert' for e in result)} concerts; {sum(e['category']=='audio' for e in result)} audio performances. Previous catalogue: {len(previous)}.")
     for event in result:
         print(f"EVENT | {event['kind']} | {event['category']} | {event['start'] or event['when_text']} | {event['title']}")
+        print(f"FIELDS | {event['title']} | VENUE={event['venue']} | WHEN={event['when_text']} | DESCRIPTION_CHARS={len(event['description'])}")
 
 if __name__ == "__main__":
     main()
