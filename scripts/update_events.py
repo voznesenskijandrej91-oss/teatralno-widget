@@ -125,7 +125,7 @@ def extract_event(url):
                                 for node in soup.find_all(["h2","h3","h4"]))
     is_concert = bool(
         re.search(r"концерт", title+" "+description+" "+subtitle, re.I)
-        or re.search(r"\bо\s+концерте\b", section_headings, re.I)
+        or re.search(r"\bо\s+концерте\b", text, re.I)
     )
     if is_audio and recurring:
         kind, start, when_text = "recurring", None, recurring
