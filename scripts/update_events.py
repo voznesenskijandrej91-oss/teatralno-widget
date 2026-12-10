@@ -45,7 +45,7 @@ def extract_description(soup):
         "о постановке в сми", "о театре", "галерея", "купить билет",
         "ближайшие события", "другие спектакли", "режиссер", "режиссёр",
     }
-    lines = [clean(x) for x in soup.get_text("\\n", strip=True).splitlines()]
+    lines = [clean(x) for x in soup.get_text("\n", strip=True).splitlines()]
     lines = [x for x in lines if x]
     candidates = []
     for i, line in enumerate(lines):
@@ -59,13 +59,13 @@ def extract_description(soup):
                 break
             if normalized in {"поделиться", "подробнее", "купить билет"}:
                 continue
-            if re.search(r"^(?:20-90-26|ип\\s|огрнип|инн\\s)", item, re.I):
+            if re.search(r"^(?:20-90-26|ип\s|огрнип|инн\s)", item, re.I):
                 break
             if item not in parts:
                 parts.append(item)
         candidate = clean(" ".join(parts))
         candidate = re.split(
-            r"\\s+(?:«?Трамплин»?\\s*[—-]\\s*медиа|Сетевое издание|Автор:|Фото:|www\\.)",
+            r"\s+(?:«?Трамплин»?\s*[—-]\s*медиа|Сетевое издание|Автор:|Фото:|www\.)",
             candidate, maxsplit=1, flags=re.I
         )[0]
         if len(candidate) >= 100:
@@ -80,22 +80,22 @@ def is_editorial_description(value):
     value = clean(value)
     if len(value) < 100:
         return False
-    if re.search(r"(?:купить билеты|билеты и расписание|купить билет|афиша на сайте|\\|)", value, re.I):
+    if re.search(r"(?:купить билеты|билеты и расписание|купить билет|афиша на сайте|\|)", value, re.I):
         return False
     return True
 
 
 def extract_venue(soup):
     """Extract venue/address lines only; never append following section text."""
-    lines = [clean(x) for x in soup.get_text("\\n", strip=True).splitlines()]
+    lines = [clean(x) for x in soup.get_text("\n", strip=True).splitlines()]
     lines = [x for x in lines if x]
     venue_names = (
         "Концерт-холл РЦСО", "Областной Дом ветеранов", "Дом ветеранов",
         "ДК Красной Гвардии", "ДК «Рубин»", "Дендросад",
         "Парк", "сквер", "Трамвайное депо", "кафе",
     )
-    stop = re.compile(r"^(?:о\\s+(?:постановке|спектакле|концерте|театре)|творческая группа|купить билет)$", re.I)
-    address = re.compile(r"^(?:ул\\.?(?=\\s)|улица\\b|проспект\\b|переулок\\b|набережная\\b|площадь\\b)", re.I)
+    stop = re.compile(r"^(?:о\s+(?:постановке|спектакле|концерте|театре)|творческая группа|купить билет)$", re.I)
+    address = re.compile(r"^(?:ул\.?(?=\s)|улица\b|проспект\b|переулок\b|набережная\b|площадь\b)", re.I)
     for i, line in enumerate(lines):
         if stop.match(line):
             continue
@@ -108,7 +108,7 @@ def extract_venue(soup):
         if i + 1 < len(lines) and address.match(lines[i + 1]):
             venue = clean(venue + ", " + lines[i + 1])
         # Strip any accidental section heading or text appended to a venue line.
-        venue = re.split(r"\\s+(?:О постановке|О спектакле|О концерте|О театре|Творческая группа)\\b", venue, maxsplit=1, flags=re.I)[0]
+        venue = re.split(r"\s+(?:О постановке|О спектакле|О концерте|О театре|Творческая группа)\b", venue, maxsplit=1, flags=re.I)[0]
         return clean(venue)
     return ""
 def discover():
