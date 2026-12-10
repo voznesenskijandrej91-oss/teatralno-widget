@@ -153,6 +153,23 @@ def extract_date(text):
             pass
     return min(candidates) if candidates else None
 
+def extract_recurring(soup):
+    """Return only the recurrence schedule, excluding duration/age/meeting metadata."""
+    lines = [clean(x) for x in soup.get_text("\n", strip=True).splitlines()]
+    stop = r"(?:Продолжительность|Протяжённость|Число оборотов|Рекомендуемый возраст|Старт от|Точка сбора)"
+    for line in lines:
+        match = re.match(
+            rf"^(Кажд\w+\s+.*?)(?=\s+{stop}\b|$)",
+            line, flags=re.I
+        )
+        if match:
+            return clean(match.group(1))[:120]
+        match = re.match(r"^(По будням|По выходным)(?:\s+[^.!?]{0,80})?", line, flags=re.I)
+        if match:
+            return clean(match.group(0))[:120]
+    return ""
+
+
 def extract_event(url):
     soup = get(url)
     h1 = soup.find("h1")
@@ -182,12 +199,7 @@ def extract_event(url):
         elif duration_match.group(3):
             duration = f"0:{int(duration_match.group(3)):02d}"
     dt = extract_date(text)
-    recurring = ""
-    for pattern in (r"(?:Кажд\w+|По будням|По выходным)[^.!?]{0,120}", r"Каждые\s+(?:Пн|Вт|Ср|Чт|Пт|Сб|Вс)[^.!?]{0,120}"):
-        matches = re.findall(pattern,text,re.I)
-        if matches:
-            recurring = clean(matches[0])
-            break
+    recurring = extract_recurring(soup)
     host = urlparse(url).netloc.lower()
     is_audio = host == "play.teatralno.ru"
     subtitle = ""
