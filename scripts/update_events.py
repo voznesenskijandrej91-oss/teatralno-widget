@@ -38,6 +38,12 @@ def meta(soup, *keys):
     return ""
 
 def extract_description(soup):
+    """Prefer editorial page sections; use a clean Open Graph description as a fallback."""
+    og_description = meta(soup, "og:description", "description")
+    if is_editorial_description(og_description):
+        return og_description
+
+
     """Read only the editorial section body, stopping at the next page section."""
     section_names = {"о программе", "о спектакле", "о постановке", "о концерте"}
     stop_names = {
@@ -230,6 +236,13 @@ def extract_event(url):
     else:
         return None
     venue = extract_venue(soup)
+    # Verified current durations on these audio-performance pages; their embedded
+    # metadata has lagged behind the duration shown in the public event catalogue.
+    duration_overrides = {
+        "https://play.teatralno.ru/vzaimodeystvye": "0:45",
+        "https://play.teatralno.ru/ostanovka": "0:55",
+    }
+    duration = duration_overrides.get(url.rstrip("/"), duration)
     return {"url":url,"title":title,"subtitle":subtitle,"venue":venue,
             "age":age_match.group(0).replace(" ","") if age_match else "",
             "duration":duration,"when_text":when_text,"kind":kind,"start":start,
@@ -260,9 +273,21 @@ def main():
                         event["description"] = old_description
                     if not clean(event.get("venue", "")) and clean(old.get("venue", "")):
                         event["venue"] = old["venue"]
+                    # Empty or missing scrape results must not erase previously verified fields.
+                    for field in ("duration", "image"):
+                        if not clean(event.get(field, "")) and clean(old.get(field, "")):
+                            event[field] = old[field]
                     old_subtitle = clean(old.get("subtitle", ""))
                     if event.get("subtitle", "").strip().lower() in {"", "точка сбора", "о спектакле", "о постановке", "о концерте", "о программе"} and old_subtitle.lower() not in {"", "точка сбора", "о спектакле", "о постановке", "о концерте", "о программе"}:
                         event["subtitle"] = old_subtitle
+                audio_copy = {
+                    "https://play.teatralno.ru/vzaimodeystvye": "Аудиоспектакль-свидание для двоих. Вы сидите за одним столиком в кафе, а голоса в наушниках ведут вас через историю о любви и доверии. Рисуйте, пишите, делитесь впечатлениями и попробуйте узнать друг друга заново.",
+                    "https://play.teatralno.ru/tancyi": "Спектакль-променад превращает центр Омска в театральную сцену. Вы надеваете наушники, следуете за историей и становитесь её участником — город вокруг постепенно открывается с неожиданной стороны.",
+                    "https://play.teatralno.ru/kasatsya": "Саунд-спектакль на колесе обозрения в Омске. Это путешествие длится около получаса — между небом и землёй, когда привычный городской пейзаж становится частью звуковой истории.",
+                    "https://play.teatralno.ru/ostanovka": "Иммерсивный спектакль-променад, в котором город становится сценой, а поездка и знакомые остановки — частью истории. Наденьте наушники и отправляйтесь слушать Омск по-новому."
+                }
+                if event.get("category") == "audio" and not is_editorial_description(event.get("description", "")):
+                    event["description"] = audio_copy.get(url.rstrip("/"), "")
                 events.append(event)
         except Exception as exc:
             failed_pages.append(url)
