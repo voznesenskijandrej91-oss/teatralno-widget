@@ -7,6 +7,7 @@ empty scrape never replaces the last good catalogue.
 from __future__ import annotations
 import json, re, sys, time
 from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 from pathlib import Path
 from urllib.parse import urljoin, urlparse
 import requests
@@ -53,7 +54,8 @@ def discover():
     return sorted(found)
 
 def extract_date(text):
-    now = datetime.now()
+    # Даты на сайте указаны по омскому времени; GitHub runner работает в UTC.
+    now = datetime.now(ZoneInfo("Asia/Omsk")).replace(tzinfo=None)
     pattern = re.compile(
         r"(?<!\d)(\d{1,2})\s+(января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)"
         r"(?:\s*\([^)]{1,12}\))?(?:\s+[а-яё]{2,3})?(?:\s*,?\s*(?:в\s*)?(\d{1,2}:\d{2}))?", re.I)
@@ -63,8 +65,12 @@ def extract_date(text):
         hour, minute = map(int, clock.split(":")) if clock else (0,0)
         try:
             dt = datetime(now.year, MONTHS[month_name.lower()], int(day), hour, minute)
-            if dt.date() < now.date() - timedelta(days=30):
-                dt = dt.replace(year=now.year + 1)
+            if dt.date() < now.date():
+                # Январь–март после октября относятся к следующему календарному году.
+                if now.month >= 10 and dt.month <= 3 and dt.month < now.month:
+                    dt = dt.replace(year=now.year + 1)
+                else:
+                    continue
             if dt >= now.replace(hour=0,minute=0,second=0,microsecond=0):
                 candidates.append(dt)
         except ValueError:
@@ -86,8 +92,11 @@ def extract_event(url):
         description = clean((soup.find("meta",attrs={"name":"description"}) or {}).get("content",""))
     age_match = re.search(r"\b(0|6|12|16|18)\s*\+",text)
     duration_match = re.search(r"(?:(?:продолжительность|длительность)\s*)?(\d{1,2})\s*(?:час(?:а|ов)?|ч)\s*(?:(\d{1,2})\s*мин)?|(\d{1,2})\s*минут",text,re.I)
+    clock_duration = re.search(r"(?:продолжительность|длительность)\s*(\d{1,2}):(\d{2})",text,re.I)
     duration = ""
-    if duration_match:
+    if clock_duration:
+        duration = f"{int(clock_duration.group(1))}:{int(clock_duration.group(2)):02d}"
+    if duration_match and not duration:
         if duration_match.group(1):
             duration = f"{int(duration_match.group(1))}:{int(duration_match.group(2) or 0):02d}"
         elif duration_match.group(3):
@@ -102,7 +111,11 @@ def extract_event(url):
     host = urlparse(url).netloc.lower()
     is_audio = host == "play.teatralno.ru"
     is_concert = bool(re.search(r"концерт|музыкальн",title+" "+description,re.I))
-    if dt:
+    # На страницах аудиоспектаклей встречаются старые даты прошедших сеансов;
+    # регулярное расписание важнее таких дат.
+    if is_audio and recurring:
+        kind, start, when_text = "recurring", None, recurring
+    elif dt:
         kind, start = "once", dt.strftime("%Y-%m-%dT%H:%M:%S")
         when_text = f"{dt.day} {list(MONTHS)[dt.month-1]} в {dt:%H:%M}"
     elif recurring:
@@ -110,7 +123,7 @@ def extract_event(url):
     else:
         return None
     venue = ""
-    for marker in ("Концерт-холл","Дендросад","Ротонда","Парк","парк","Трамвай","сквер","кафе","улица","ул."):
+    for marker in ("Концерт-холл","Областной Дом ветеранов","Дом ветеранов","ДК ","ДК ","Дендросад","Ротонда","Парк","парк","Трамвай","сквер","кафе","улица","ул."):
         pos = text.lower().find(marker.lower())
         if pos >= 0:
             venue = clean(text[pos:pos+120])
@@ -133,14 +146,20 @@ def main():
     if not urls:
         raise RuntimeError("No event pages discovered; existing events.json was left untouched.")
     events = []
+    failed_pages = []
     for url in urls:
         try:
             event = extract_event(url)
             if event:
                 events.append(event)
         except Exception as exc:
-            print(f"Skip {url}: {exc}",file=sys.stderr)
+            failed_pages.append(url)
+            print(f"Failed to read {url}: {exc}",file=sys.stderr)
         time.sleep(0.2)
+    # Не публикуем частичный каталог: при любой ошибке загрузки страниц
+    # оставляем предыдущий events.json без изменений.
+    if failed_pages:
+        raise RuntimeError(f"{len(failed_pages)} pages failed; existing events.json was left untouched.")
     if not events:
         raise RuntimeError("No current event pages parsed; existing events.json was left untouched.")
     unique = {e["url"].rstrip("/"):e for e in events}
