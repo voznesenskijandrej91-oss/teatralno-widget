@@ -273,6 +273,7 @@ def main():
     print(f"Updated events.json: {len(result)} events; {sum(e['category']=='concert' for e in result)} concerts; {sum(e['category']=='audio' for e in result)} audio performances. Previous catalogue: {len(previous)}.")
     for event in result:
         print(f"EVENT | {event['kind']} | {event['category']} | {event['start'] or event['when_text']} | {event['title']}")
+        print(f"FIELDS | {event['title']} | VENUE={event['venue']} | WHEN={event['when_text']} | DESCRIPTION_CHARS={len(event['description'])}")
 
 if __name__ == "__main__":
     main()
