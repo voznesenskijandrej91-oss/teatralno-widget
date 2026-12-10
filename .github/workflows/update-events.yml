@@ -2,7 +2,7 @@ name: Update event catalogue
 
 on:
   schedule:
-    - cron: "17,47 * * * *"
+    - cron: "23,53 * * * *"
   workflow_dispatch:
   pull_request:
     types: [opened, synchronize, reopened]
