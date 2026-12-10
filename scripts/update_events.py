@@ -22,7 +22,7 @@ SKIP = {"about","contacts","contact","privacy","sert","gift","spect","afisha","p
         "archangelsk","moscow","saint_petersburg"}
 
 def clean(value):
-    return re.sub(r"\\s+", " ", (value or "").replace("\\xa0", " ")).strip()
+    return re.sub(r"\s+", " ", (value or "").replace("\xa0", " ")).strip()
 
 def get(url):
     response = requests.get(url, headers=HEADERS, timeout=30)
@@ -58,8 +58,8 @@ def discover():
 def extract_date(text):
     now = datetime.now(ZoneInfo("Asia/Omsk")).replace(tzinfo=None)
     pattern = re.compile(
-        r"(?<!\\d)(\\d{1,2})\\s+(января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)"
-        r"(?:\\s*\\([^)]{1,12}\\))?(?:\\s+[а-яё]{2,3})?(?:\\s*,?\\s*(?:в\\s*)?(\\d{1,2}:\\d{2}))?", re.I)
+        r"(?<!\d)(\d{1,2})\s+(января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)"
+        r"(?:\s*\([^)]{1,12}\))?(?:\s+[а-яё]{2,3})?(?:\s*,?\s*(?:в\s*)?(\d{1,2}:\d{2}))?", re.I)
     candidates = []
     for match in pattern.finditer(text):
         day, month_name, clock = match.groups()
@@ -83,8 +83,8 @@ def extract_event(url):
     h1_title = clean(h1.get_text(" ",strip=True) if h1 else "")
     og_title = meta(soup,"og:title","twitter:title")
     # Некоторые шаблоны сайта выводят в H1 название раздела, а не события.
-    if not h1_title or re.fullmatch(r"о\\s+(?:спектакле|концерте)", h1_title, re.I):
-        title = re.sub(r"\\s*\\(\\d+\\+\\)\\s*$", "", og_title).strip() or h1_title
+    if not h1_title or re.fullmatch(r"о\s+(?:спектакле|концерте)", h1_title, re.I):
+        title = re.sub(r"\s*\(\d+\+\)\s*$", "", og_title).strip() or h1_title
     else:
         title = h1_title
     if not title:
@@ -94,9 +94,9 @@ def extract_event(url):
     if image:
         image = urljoin(url,image)
     text = clean(soup.get_text(" ",strip=True))
-    age_match = re.search(r"\\b(0|6|12|16|18)\\s*\\+",text)
-    duration_match = re.search(r"(?:(?:продолжительность|длительность)\\s*)?(\\d{1,2})\\s*(?:час(?:а|ов)?|ч)\\s*(?:(\\d{1,2})\\s*мин)?|(\\d{1,2})\\s*минут",text,re.I)
-    clock_duration = re.search(r"(?:продолжительность|длительность)\\s*(\\d{1,2}):(\\d{2})",text,re.I)
+    age_match = re.search(r"\b(0|6|12|16|18)\s*\+",text)
+    duration_match = re.search(r"(?:(?:продолжительность|длительность)\s*)?(\d{1,2})\s*(?:час(?:а|ов)?|ч)\s*(?:(\d{1,2})\s*мин)?|(\d{1,2})\s*минут",text,re.I)
+    clock_duration = re.search(r"(?:продолжительность|длительность)\s*(\d{1,2}):(\d{2})",text,re.I)
     duration = ""
     if clock_duration:
         duration = f"{int(clock_duration.group(1))}:{int(clock_duration.group(2)):02d}"
@@ -107,7 +107,7 @@ def extract_event(url):
             duration = f"0:{int(duration_match.group(3)):02d}"
     dt = extract_date(text)
     recurring = ""
-    for pattern in (r"(?:Кажд\\w+|По будням|По выходным)[^.!?]{0,120}", r"Каждые\\s+(?:Пн|Вт|Ср|Чт|Пт|Сб|Вс)[^.!?]{0,120}"):
+    for pattern in (r"(?:Кажд\w+|По будням|По выходным)[^.!?]{0,120}", r"Каждые\s+(?:Пн|Вт|Ср|Чт|Пт|Сб|Вс)[^.!?]{0,120}"):
         matches = re.findall(pattern,text,re.I)
         if matches:
             recurring = clean(matches[0])
@@ -125,7 +125,7 @@ def extract_event(url):
                                 for node in soup.find_all(["h2","h3","h4"]))
     is_concert = bool(
         re.search(r"концерт", title+" "+description+" "+subtitle, re.I)
-        or re.search(r"^о\\s+концерте$", section_headings, re.I | re.M)
+        or re.search(r"^о\s+концерте$", section_headings, re.I | re.M)
     )
     if is_audio and recurring:
         kind, start, when_text = "recurring", None, recurring
@@ -171,7 +171,7 @@ def main():
         raise RuntimeError("No current event pages parsed; existing events.json was left untouched.")
     unique = {e["url"].rstrip("/"):e for e in events}
     result = sorted(unique.values(),key=lambda e:(e["kind"]!="once",e["start"] or "",e["title"].casefold()))
-    output.write_text(json.dumps(result,ensure_ascii=False,indent=2)+"\\n",encoding="utf-8")
+    output.write_text(json.dumps(result,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
     print(f"Updated events.json: {len(result)} events; {sum(e['category']=='concert' for e in result)} concerts; {sum(e['category']=='audio' for e in result)} audio performances. Previous catalogue: {len(previous)}.")
     for event in result:
         print(f"EVENT | {event['kind']} | {event['category']} | {event['start'] or event['when_text']} | {event['title']}")
