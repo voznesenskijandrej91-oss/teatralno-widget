@@ -110,7 +110,9 @@ def extract_event(url):
             break
     host = urlparse(url).netloc.lower()
     is_audio = host == "play.teatralno.ru"
-    is_concert = bool(re.search(r"концерт|музыкальн",title+" "+description,re.I))
+    # Название и краткое описание не всегда содержат слово «концерт»:
+    # например, оно может быть только в подзаголовке или основном тексте страницы.
+    is_concert = bool(re.search(r"концерт|музыкальн",title+" "+description+" "+text,re.I))
     # На страницах аудиоспектаклей встречаются старые даты прошедших сеансов;
     # регулярное расписание важнее таких дат.
     if is_audio and recurring:
