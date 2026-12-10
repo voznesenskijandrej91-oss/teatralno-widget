@@ -37,6 +37,61 @@ def meta(soup, *keys):
             return clean(tag["content"])
     return ""
 
+def extract_description(soup):
+    """Extract the longest editorial section, avoiding the hero subtitle.
+
+    Tilda repeats section labels in both the hero and the body. The first
+    matching label can therefore be followed by a short subtitle; evaluate
+    every matching label and keep the substantial editorial text block.
+    """
+    section_names = {"о программе", "о спектакле", "о постановке", "о концерте"}
+    stop_names = {
+        "творческая группа", "о спектакле в сми", "о концерте в сми",
+        "о постановке в сми", "о театре", "галерея", "купить билет",
+        "ближайшие события", "другие спектакли",
+    }
+
+    # Keep only outer Tilda text atoms; nested .tn-atom nodes duplicate text.
+    nodes = soup.select(".tn-atom")
+    atoms = []
+    for node in nodes:
+        if node.find_parent(class_="tn-atom"):
+            continue
+        value = clean(node.get_text(" ", strip=True))
+        if value:
+            atoms.append(value)
+
+    candidates = []
+    for index, value in enumerate(atoms):
+        normalized = value.lower().replace("ё", "е")
+        if normalized not in section_names:
+            continue
+        parts = []
+        seen = set()
+        for following in atoms[index + 1:]:
+            key = following.lower().replace("ё", "е")
+            if key in section_names or key in stop_names:
+                break
+            if key in {"поделиться", "подробнее"}:
+                continue
+            if following not in seen:
+                seen.add(following)
+                parts.append(following)
+        candidate = clean(" ".join(parts))
+        # A one-line subtitle is not an editorial description.
+        if len(candidate) >= 80:
+            candidates.append(candidate)
+
+    if not candidates:
+        return ""
+    description = max(candidates, key=len)
+    # Remove publication credits that some Tilda pages append to the final paragraph.
+    description = re.split(
+        r"\\s+(?:«?Трамплин»?\\s*[—-]\\s*медиа|Сетевое издание|Автор:|Фото:|www\\.)",
+        description, maxsplit=1, flags=re.I
+    )[0]
+    return clean(description)
+
 def discover():
     found = set()
     for root in ROOTS:
@@ -66,8 +121,10 @@ def extract_date(text):
         hour, minute = map(int, clock.split(":")) if clock else (0,0)
         try:
             dt = datetime(now.year, MONTHS[month_name.lower()], int(day), hour, minute)
+            # Roll over only when the omitted-year date is in an earlier month.
+            # Past dates within the current month are treated as expired.
             if dt.date() < now.date():
-                if now.month >= 10 and dt.month <= 3 and dt.month < now.month:
+                if dt.month < now.month:
                     dt = dt.replace(year=now.year + 1)
                 else:
                     continue
@@ -89,7 +146,7 @@ def extract_event(url):
         title = h1_title
     if not title:
         return None
-    description = meta(soup,"og:description","description","twitter:description")
+    description = extract_description(soup)
     image = meta(soup,"og:image","twitter:image")
     if image:
         image = urljoin(url,image)
@@ -156,17 +213,30 @@ def main():
         raise RuntimeError("No event pages discovered; existing events.json was left untouched.")
     events = []
     failed_pages = []
+    previous_by_url = {e.get("url", "").rstrip("/"): e for e in previous}
     for url in urls:
         try:
             event = extract_event(url)
             if event:
+                # Never erase a previously populated description when a page
+                # temporarily omits its editorial block or changes its markup.
+                old = previous_by_url.get(url.rstrip("/"))
+                if old and len(event.get("description", "")) < 80:
+                    # A short hero subtitle is not a replacement for a real
+                    # editorial description already present in the catalogue.
+                    old_description = old.get("description", "")
+                    if len(old_description) >= 80:
+                        event["description"] = old_description
                 events.append(event)
         except Exception as exc:
             failed_pages.append(url)
-            print(f"Failed to read {url}: {exc}",file=sys.stderr)
+            old = previous_by_url.get(url.rstrip("/"))
+            if old:
+                events.append(old)
+                print(f"WARNING: kept previous entry for {url}: {exc}", file=sys.stderr)
+            else:
+                print(f"WARNING: skipped unavailable new page {url}: {exc}", file=sys.stderr)
         time.sleep(0.2)
-    if failed_pages:
-        raise RuntimeError(f"{len(failed_pages)} pages failed; existing events.json was left untouched.")
     if not events:
         raise RuntimeError("No current event pages parsed; existing events.json was left untouched.")
     unique = {e["url"].rstrip("/"):e for e in events}
