@@ -12,6 +12,7 @@ from pathlib import Path
 from urllib.parse import urljoin, urlparse
 import requests
 from bs4 import BeautifulSoup
+from overrides import load_overrides, apply_overrides
 
 ROOTS = ("https://teatralno.ru/", "https://play.teatralno.ru/")
 ALLOWED_HOSTS = {"teatralno.ru", "www.teatralno.ru", "play.teatralno.ru"}
@@ -252,6 +253,7 @@ def extract_event(url):
 def main():
     output = Path("events.json")
     previous = json.loads(output.read_text(encoding="utf-8")) if output.exists() else []
+    manual = load_overrides()
     urls = discover()
     if not urls:
         raise RuntimeError("No event pages discovered; existing events.json was left untouched.")
@@ -301,6 +303,7 @@ def main():
     if not events:
         raise RuntimeError("No current event pages parsed; existing events.json was left untouched.")
     unique = {e["url"].rstrip("/"):e for e in events}
+    apply_overrides(list(unique.values()), manual)
     result = sorted(unique.values(),key=lambda e:(e["kind"]!="once",e["start"] or "",e["title"].casefold()))
     output.write_text(json.dumps(result,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
     print(f"Updated events.json: {len(result)} events; {sum(e['category']=='concert' for e in result)} concerts; {sum(e['category']=='audio' for e in result)} audio performances. Previous catalogue: {len(previous)}.")
