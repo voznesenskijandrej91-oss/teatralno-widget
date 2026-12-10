@@ -68,9 +68,21 @@ def extract_description(soup):
             r"\\s+(?:«?Трамплин»?\\s*[—-]\\s*медиа|Сетевое издание|Автор:|Фото:|www\\.)",
             candidate, maxsplit=1, flags=re.I
         )[0]
-        if len(candidate) >= 80:
+        if len(candidate) >= 100:
             candidates.append(candidate)
-    return max(candidates, key=len) if candidates else ""
+    if not candidates:
+        return ""
+    candidate = max(candidates, key=len)
+    return candidate if is_editorial_description(candidate) else ""
+
+
+def is_editorial_description(value):
+    value = clean(value)
+    if len(value) < 100:
+        return False
+    if re.search(r"(?:купить билеты|билеты и расписание|купить билет|афиша на сайте|\\|)", value, re.I):
+        return False
+    return True
 
 
 def extract_venue(soup):
@@ -83,7 +95,7 @@ def extract_venue(soup):
         "Парк", "сквер", "Трамвайное депо", "кафе",
     )
     stop = re.compile(r"^(?:о\\s+(?:постановке|спектакле|концерте|театре)|творческая группа|купить билет)$", re.I)
-    address = re.compile(r"^(?:ул\\.?|улица|проспект|переулок|набережная|площадь)\\b", re.I)
+    address = re.compile(r"^(?:ул\\.?(?=\\s)|улица\\b|проспект\\b|переулок\\b|набережная\\b|площадь\\b)", re.I)
     for i, line in enumerate(lines):
         if stop.match(line):
             continue
@@ -225,11 +237,11 @@ def main():
                 # Never erase a previously populated description when a page
                 # temporarily omits its editorial block or changes its markup.
                 old = previous_by_url.get(url.rstrip("/"))
-                if old and len(event.get("description", "")) < 80:
+                if old and not is_editorial_description(event.get("description", "")):
                     # A short hero subtitle is not a replacement for a real
                     # editorial description already present in the catalogue.
                     old_description = old.get("description", "")
-                    if len(old_description) >= 80:
+                    if is_editorial_description(old_description):
                         event["description"] = old_description
                 events.append(event)
         except Exception as exc:
