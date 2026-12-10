@@ -44,7 +44,7 @@ def extract_description(soup):
         return og_description
 
 
-    """Read only the editorial section body, stopping at the next page section."""
+    # Read only the editorial section body, stopping at the next page section.
     section_names = {"о программе", "о спектакле", "о постановке", "о концерте"}
     stop_names = {
         "творческая группа", "о спектакле в сми", "о концерте в сми",
@@ -249,6 +249,36 @@ def extract_event(url):
             "image":image,"description":description,
             "category":"audio" if is_audio else ("concert" if is_concert else "performance")}
 
+MANUAL_FIELDS = {
+    "title", "subtitle", "venue", "age", "duration",
+    "when_text", "image", "description",
+}
+
+def apply_manual_overrides(events, path=Path("manual_overrides.json")):
+    """Apply editor-approved fields after scraping so automation cannot overwrite them."""
+    if not path.exists():
+        return events
+    overrides = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(overrides, dict):
+        raise ValueError("manual_overrides.json must contain a JSON object keyed by event URL")
+    by_url = {event.get("url", "").rstrip("/"): event for event in events}
+    for raw_url, fields in overrides.items():
+        url = str(raw_url).rstrip("/")
+        if url not in by_url:
+            print(f"WARNING: manual override URL is not in the current catalogue: {url}", file=sys.stderr)
+            continue
+        if not isinstance(fields, dict):
+            raise ValueError(f"Manual override for {url} must be a JSON object")
+        unknown = set(fields) - MANUAL_FIELDS
+        if unknown:
+            raise ValueError(f"Unsupported manual override fields for {url}: {', '.join(sorted(unknown))}")
+        for field, value in fields.items():
+            if not isinstance(value, str):
+                raise ValueError(f"Manual override {url}.{field} must be a string")
+            by_url[url][field] = value.strip()
+    return events
+
+
 def main():
     output = Path("events.json")
     previous = json.loads(output.read_text(encoding="utf-8")) if output.exists() else []
@@ -302,6 +332,7 @@ def main():
         raise RuntimeError("No current event pages parsed; existing events.json was left untouched.")
     unique = {e["url"].rstrip("/"):e for e in events}
     result = sorted(unique.values(),key=lambda e:(e["kind"]!="once",e["start"] or "",e["title"].casefold()))
+    result = apply_manual_overrides(result)
     output.write_text(json.dumps(result,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
     print(f"Updated events.json: {len(result)} events; {sum(e['category']=='concert' for e in result)} concerts; {sum(e['category']=='audio' for e in result)} audio performances. Previous catalogue: {len(previous)}.")
     for event in result:
