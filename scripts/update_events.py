@@ -38,24 +38,35 @@ def meta(soup, *keys):
     return ""
 
 def extract_description(soup):
-    """Collect only editorial paragraphs until the next page section."""
+    """Collect visible editorial text between the description heading and next section."""
     section_names = {"о программе", "о спектакле", "о постановке", "о концерте"}
-    for heading in soup.find_all(["h2", "h3", "h4"]):
-        heading_text = clean(heading.get_text(" ", strip=True)).lower().replace("ё", "е")
+    stop_names = {
+        "творческая группа", "о спектакле в СМИ", "о концерте в СМИ",
+        "о постановке в СМИ", "о театре", "купить билет",
+    }
+    for text_node in soup.find_all(string=True):
+        heading_text = clean(str(text_node)).lower().replace("ё", "е")
         if heading_text not in section_names:
             continue
         parts = []
-        for node in heading.find_all_next(["h1", "h2", "h3", "h4", "h5", "h6", "p"]):
-            if node.name in ("h1", "h2", "h3", "h4", "h5", "h6"):
+        seen = set()
+        for node in text_node.find_all_next(string=True):
+            value = clean(str(node))
+            normalized = value.lower().replace("ё", "е")
+            if normalized in stop_names:
                 break
-            if node.find_parent("p"):
+            parent = node.parent
+            if parent and parent.name in ("script", "style", "noscript"):
                 continue
-            value = clean(node.get_text(" ", strip=True))
-            if value and value not in parts:
-                parts.append(value)
+            if not value or normalized in section_names:
+                continue
+            # Ignore repeated nested text and obvious interface labels.
+            if value in seen or normalized in {"поделиться", "подробнее"}:
+                continue
+            seen.add(value)
+            parts.append(value)
         if parts:
             return clean(" ".join(parts))
-    # SEO metadata is intentionally not used as a fallback.
     return ""
 
 def discover():
