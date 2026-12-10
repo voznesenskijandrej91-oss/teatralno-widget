@@ -249,12 +249,17 @@ def main():
                 # Never erase a previously populated description when a page
                 # temporarily omits its editorial block or changes its markup.
                 old = previous_by_url.get(url.rstrip("/"))
-                if old and not is_editorial_description(event.get("description", "")):
-                    # A short hero subtitle is not a replacement for a real
-                    # editorial description already present in the catalogue.
+                if old:
+                    # Keep verified catalogue fields whenever page parsing
+                    # returns an empty or non-editorial value.
                     old_description = old.get("description", "")
-                    if is_editorial_description(old_description):
+                    if not is_editorial_description(event.get("description", "")) and is_editorial_description(old_description):
                         event["description"] = old_description
+                    if not clean(event.get("venue", "")) and clean(old.get("venue", "")):
+                        event["venue"] = old["venue"]
+                    old_subtitle = clean(old.get("subtitle", ""))
+                    if event.get("subtitle", "").strip().lower() in {"", "точка сбора", "о спектакле", "о постановке", "о концерте", "о программе"} and old_subtitle.lower() not in {"", "точка сбора", "о спектакле", "о постановке", "о концерте", "о программе"}:
+                        event["subtitle"] = old_subtitle
                 events.append(event)
         except Exception as exc:
             failed_pages.append(url)
