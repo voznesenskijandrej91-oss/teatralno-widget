@@ -82,7 +82,15 @@ def extract_description(soup):
         if len(candidate) >= 80:
             candidates.append(candidate)
 
-    return max(candidates, key=len) if candidates else ""
+    if not candidates:
+        return ""
+    description = max(candidates, key=len)
+    # Remove publication credits that some Tilda pages append to the final paragraph.
+    description = re.split(
+        r"\\s+(?:«?Трамплин»?\\s*[—-]\\s*медиа|Сетевое издание|Автор:|Фото:|www\\.)",
+        description, maxsplit=1, flags=re.I
+    )[0]
+    return clean(description)
 
 def discover():
     found = set()
@@ -213,8 +221,12 @@ def main():
                 # Never erase a previously populated description when a page
                 # temporarily omits its editorial block or changes its markup.
                 old = previous_by_url.get(url.rstrip("/"))
-                if old and not event.get("description"):
-                    event["description"] = old.get("description", "")
+                if old and len(event.get("description", "")) < 80:
+                    # A short hero subtitle is not a replacement for a real
+                    # editorial description already present in the catalogue.
+                    old_description = old.get("description", "")
+                    if len(old_description) >= 80:
+                        event["description"] = old_description
                 events.append(event)
         except Exception as exc:
             failed_pages.append(url)
