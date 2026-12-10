@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Редактор афиши — Театрально! Омск</title>
+<style>
+  :root {
+    --bg: #f6f4f1; --panel: #ffffff; --ink: #1f1d1b; --muted: #6b665f;
+    --line: #dcd7cf; --accent: #2f5d62; --accent-ink: #ffffff;
+    --manual: #fff3cd; --manual-line: #e2c25a; --bad: #a3322b; --ok: #2d6a3e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #181716; --panel: #232120; --ink: #efebe5; --muted: #a09a91;
+      --line: #3a3733; --accent: #7fb3b8; --accent-ink: #10201f;
+      --manual: #3d3414; --manual-line: #8a7425; --bad: #e07a72; --ok: #7fc593;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+  header { padding: 20px 20px 8px; max-width: 1100px; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  header p { margin: 0; color: var(--muted); }
+  main { max-width: 1100px; margin: 0 auto; padding: 12px 20px 60px; display: grid; grid-template-columns: 340px 1fr; gap: 16px; }
+  @media (max-width: 800px) { main { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px; }
+  .full { grid-column: 1 / -1; }
+  label { display: block; font-weight: 600; margin: 12px 0 4px; }
+  label small { font-weight: 400; color: var(--muted); }
+  input[type=text], input[type=password], input[type=search], textarea {
+    width: 100%; padding: 9px 10px; font: inherit; color: var(--ink); background: var(--bg);
+    border: 1px solid var(--line); border-radius: 6px;
+  }
+  textarea { min-height: 120px; resize: vertical; }
+  input:focus-visible, textarea:focus-visible, button:focus-visible, .item:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+  .field.manual input, .field.manual textarea { background: var(--manual); border-color: var(--manual-line); }
+  .auto { font-size: 13px; color: var(--muted); margin-top: 3px; word-break: break-word; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  button { font: inherit; padding: 9px 14px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+  button.link { border: none; background: none; color: var(--accent); padding: 2px 0; text-decoration: underline; font-size: 14px; }
+  button:disabled { opacity: .5; cursor: default; }
+  #list { max-height: 65vh; overflow: auto; margin-top: 10px; }
+  .item { padding: 9px 8px; border-bottom: 1px solid var(--line); cursor: pointer; border-radius: 4px; }
+  .item:hover { background: var(--bg); }
+  .item.active { background: var(--bg); box-shadow: inset 3px 0 0 var(--accent); }
+  .item b { display: block; }
+  .item span { font-size: 13px; color: var(--muted); }
+  .tag { display: inline-block; font-size: 12px; background: var(--manual); border: 1px solid var(--manual-line); border-radius: 10px; padding: 0 7px; margin-left: 6px; }
+  #msg { margin: 10px 0 0; min-height: 1.4em; }
+  #msg.err { color: var(--bad); } #msg.ok { color: var(--ok); }
+  details summary { cursor: pointer; font-weight: 600; }
+  ol { margin: 8px 0 0 20px; padding: 0; }
+  .empty { color: var(--muted); padding: 20px 4px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Редактор афиши</h1>
+  <p>Выберите мероприятие, исправьте текст и нажмите «Сохранить». Автоматическое обновление не перезапишет то, что вы исправили.</p>
+</header>
+
+<main>
+  <section class="panel full">
+    <details id="setup">
+      <summary>Подключение к GitHub (один раз)</summary>
+      <ol>
+        <li>На GitHub откройте Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token.</li>
+        <li>В «Repository access» выберите только репозиторий <b>teatralno-widget</b>.</li>
+        <li>В «Permissions → Repository permissions» поставьте <b>Contents: Read and write</b>.</li>
+        <li>Скопируйте токен и вставьте ниже. Он сохранится только в этом браузере, в сам репозиторий не попадёт. Никому его не показывайте.</li>
+      </ol>
+      <label for="token">Токен GitHub</label>
+      <input id="token" type="password" autocomplete="off" placeholder="github_pat_…">
+      <div class="row" style="margin-top:10px">
+        <button id="connect" class="primary">Подключиться и загрузить афишу</button>
+        <button id="forget" class="link">Забыть токен в этом браузере</button>
+      </div>
+      <label for="repo">Репозиторий <small>(менять не нужно)</small></label>
+      <input id="repo" type="text" value="voznesenskijandrej91-oss/teatralno-widget">
+      <label for="branch">Ветка <small>(менять не нужно)</small></label>
+      <input id="branch" type="text" value="main">
+    </details>
+    <p id="msg" role="status"></p>
+  </section>
+
+  <section class="panel" aria-label="Список мероприятий">
+    <input id="search" type="search" placeholder="Поиск по названию или площадке">
+    <div id="list"><div class="empty">Сначала подключитесь к GitHub.</div></div>
+  </section>
+
+  <section class="panel" aria-label="Редактирование" id="editor">
+    <div class="empty">Выберите мероприятие слева.</div>
+  </section>
+</main>
+
+<script>
+(function () {
+  // ---- Настройки ----
+  var OVERRIDES_PATH = 'manual_overrides.json';
+  var EVENTS_PATH = 'events.json';
+  // Поля, которые показываем первыми и в таком порядке (если они есть в events.json).
+  var PREFERRED = ['title','subtitle','description','venue','when_text','start','duration','age','category','image'];
+  // Поля, которые не редактируем руками.
+  var HIDDEN = ['id','kind','url','link','source','source_url','updated','updated_at'];
+  var LONG = ['description','text','about','subtitle'];
+
+  var $ = function (id) { return document.getElementById(id); };
+  var state = { events: [], overrides: null, sha: null, current: null, fields: [] };
+
+  function say(text, cls) { var m = $('msg'); m.textContent = text; m.className = cls || ''; }
+  function api(path) { return 'https://api.github.com/repos/' + $('repo').value.trim() + '/contents/' + path; }
+  function headers(extra) {
+    var h = { 'Accept': 'application/vnd.github+json' };
+    var t = $('token').value.trim();
+    if (t) h['Authorization'] = 'Bearer ' + t;
+    for (var k in (extra || {})) h[k] = extra[k];
+    return h;
+  }
+  function b64decode(s) { return decodeURIComponent(escape(atob(s.replace(/\s/g, '')))); }
+  function b64encode(s) { return btoa(unescape(encodeURIComponent(s))); }
+
+  // Ключ мероприятия: id, иначе ссылка, иначе название+дата.
+  function keyOf(ev) {
+    if (ev.id != null && ev.id !== '') return 'id:' + ev.id;
+    if (ev.url) return 'url:' + ev.url;
+    return 'title:' + (ev.title || ev.name || '') + '|' + (ev.start || '');
+  }
+  function titleOf(ev) { return ev.title || ev.name || '(без названия)'; }
+
+  function findEventsArray(data) {
+    if (Array.isArray(data)) return data;
+    if (data && typeof data === 'object') {
+      for (var k in data) if (Array.isArray(data[k]) && data[k].length && typeof data[k][0] === 'object') return data[k];
+    }
+    return [];
+  }
+
+  function load() {
+    say('Загружаю афишу…');
+    var branch = encodeURIComponent($('branch').value.trim());
+    return fetch(api(EVENTS_PATH) + '?ref=' + branch, { headers: headers({ 'Accept': 'application/vnd.github.raw+json' }) })
+      .then(function (r) { if (!r.ok) throw new Error('events.json: ' + r.status); return r.json(); })
+      .then(function (data) {
+        state.events = findEventsArray(data);
+        return fetch(api(OVERRIDES_PATH) + '?ref=' + branch, { headers: headers() });
+      })
+      .then(function (r) {
+        if (r.status === 404) { state.overrides = { version: 1, events: {} }; state.sha = null; return; }
+        if (!r.ok) throw new Error('manual_overrides.json: ' + r.status);
+        return r.json().then(function (j) {
+          state.sha = j.sha;
+          var o = JSON.parse(b64decode(j.content));
+          if (!o.events || typeof o.events !== 'object') o.events = {};
+          if (!o.version) o.version = 1;
+          state.overrides = o;
+        });
+      })
+      .then(function () {
+        say('Загружено мероприятий: ' + state.events.length + '.', 'ok');
+        renderList();
+      })
+      .catch(function (e) { say('Не удалось загрузить: ' + e.message + '. Проверьте токен и название репозитория.', 'err'); });
+  }
+
+  function renderList() {
+    var q = $('search').value.trim().toLowerCase();
+    var box = $('list'); box.innerHTML = '';
+    var shown = 0;
+    state.events.forEach(function (ev) {
+      var hay = (titleOf(ev) + ' ' + (ev.venue || ev.place || '')).toLowerCase();
+      if (q && hay.indexOf(q) === -1) return;
+      shown++;
+      var d = document.createElement('div');
+      d.className = 'item' + (state.current && keyOf(state.current) === keyOf(ev) ? ' active' : '');
+      d.tabIndex = 0;
+      var has = state.overrides.events[keyOf(ev)];
+      var b = document.createElement('b'); b.textContent = titleOf(ev);
+      if (has && has.fields && Object.keys(has.fields).length) {
+        var t = document.createElement('i'); t.className = 'tag'; t.textContent = 'исправлено'; b.appendChild(t);
+      }
+      var s = document.createElement('span');
+      s.textContent = [ev.start, ev.venue || ev.place].filter(Boolean).join(' • ');
+      d.appendChild(b); d.appendChild(s);
+      var open = function () { state.current = ev; renderEditor(); renderList(); };
+      d.onclick = open;
+      d.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } };
+      box.appendChild(d);
+    });
+    if (!shown) box.innerHTML = '<div class="empty">Ничего не найдено.</div>';
+  }
+
+  function editableFields(ev) {
+    var keys = Object.keys(ev).filter(function (k) {
+      var v = ev[k];
+      return HIDDEN.indexOf(k) === -1 && (v === null || ['string', 'number'].indexOf(typeof v) !== -1);
+    });
+    var first = PREFERRED.filter(function (k) { return keys.indexOf(k) !== -1; });
+    var rest = keys.filter(function (k) { return first.indexOf(k) === -1; });
+    return first.concat(rest);
+  }
+
+  function renderEditor() {
+    var ev = state.current; var ed = $('editor'); ed.innerHTML = '';
+    if (!ev) { ed.innerHTML = '<div class="empty">Выберите мероприятие слева.</div>'; return; }
+    var key = keyOf(ev);
+    var entry = state.overrides.events[key] || { fields: {} };
+    var h = document.createElement('h2'); h.style.margin = '0'; h.textContent = titleOf(ev);
+    ed.appendChild(h);
+    var hint = document.createElement('p'); hint.className = 'auto';
+    hint.textContent = 'Жёлтые поля — ваши правки. Остальные заполняет автообновление. Пустое поле, оставленное вручную, останется пустым.';
+    ed.appendChild(hint);
+
+    state.fields = editableFields(ev);
+    state.fields.forEach(function (f) {
+      var wrap = document.createElement('div');
+      var isManual = Object.prototype.hasOwnProperty.call(entry.fields, f);
+      wrap.className = 'field' + (isManual ? ' manual' : '');
+      var lab = document.createElement('label'); lab.setAttribute('for', 'f_' + f); lab.textContent = f;
+      var input = LONG.indexOf(f) !== -1 ? document.createElement('textarea') : document.createElement('input');
+      if (input.tagName === 'INPUT') input.type = 'text';
+      input.id = 'f_' + f;
+      var auto = ev[f] == null ? '' : String(ev[f]);
+      input.value = isManual ? entry.fields[f] : auto;
+      input.dataset.auto = auto;
+      input.dataset.touched = isManual ? '1' : '';
+      input.addEventListener('input', function () { input.dataset.touched = '1'; wrap.classList.add('manual'); });
+      wrap.appendChild(lab); wrap.appendChild(input);
+      var a = document.createElement('div'); a.className = 'auto';
+      var reset = document.createElement('button'); reset.className = 'link'; reset.type = 'button';
+      reset.textContent = 'Отменить мою правку (после сохранения вернётся текст с сайта)';
+      reset.onclick = function () { input.value = auto; input.dataset.touched = ''; wrap.classList.remove('manual'); };
+      a.appendChild(reset);
+      wrap.appendChild(a);
+      ed.appendChild(wrap);
+    });
+
+    var row = document.createElement('div'); row.className = 'row'; row.style.marginTop = '16px';
+    var save = document.createElement('button'); save.className = 'primary'; save.textContent = 'Сохранить'; save.onclick = save_;
+    row.appendChild(save);
+    ed.appendChild(row);
+  }
+
+  function save_() {
+    var ev = state.current; if (!ev) return;
+    if (!$('token').value.trim()) { say('Для сохранения нужен токен GitHub (раздел «Подключение»).', 'err'); return; }
+    var fields = {};
+    state.fields.forEach(function (f) {
+      var el = $('f_' + f);
+      if (el.dataset.touched) fields[f] = el.value;
+    });
+    var key = keyOf(ev);
+    var o = state.overrides;
+    if (Object.keys(fields).length) {
+      o.events[key] = {
+        match: { id: ev.id != null ? ev.id : null, url: ev.url || null, title: titleOf(ev) },
+        fields: fields
+      };
+    } else {
+      delete o.events[key];
+    }
+    var body = {
+      message: 'Ручная правка афиши: ' + titleOf(ev),
+      content: b64encode(JSON.stringify(o, null, 2) + '\n'),
+      branch: $('branch').value.trim()
+    };
+    if (state.sha) body.sha = state.sha;
+    say('Сохраняю…');
+    fetch(api(OVERRIDES_PATH), { method: 'PUT', headers: headers({ 'Content-Type': 'application/json' }), body: JSON.stringify(body) })
+      .then(function (r) {
+        if (r.status === 409 || r.status === 422) throw new Error('Файл правок изменился в другом месте. Нажмите «Подключиться», чтобы перезагрузить, и повторите.');
+        if (r.status === 401 || r.status === 403 || r.status === 404) throw new Error('Нет прав на запись. Проверьте токен (Contents: Read and write).');
+        if (!r.ok) throw new Error('Ошибка GitHub ' + r.status);
+        return r.json();
+      })
+      .then(function (j) {
+        state.sha = j.content.sha;
+        say('Сохранено. Правка применится при ближайшем обновлении афиши.', 'ok');
+        renderList(); renderEditor();
+      })
+      .catch(function (e) { say(e.message, 'err'); });
+  }
+
+  // ---- События интерфейса ----
+  $('connect').onclick = function () {
+    var t = $('token').value.trim();
+    try { if (t) localStorage.setItem('teatralno_admin_token', t); } catch (e) {}
+    load();
+  };
+  $('forget').onclick = function () {
+    try { localStorage.removeItem('teatralno_admin_token'); } catch (e) {}
+    $('token').value = ''; say('Токен удалён из этого браузера.', 'ok');
+  };
+  $('search').oninput = function () { if (state.overrides) renderList(); };
+
+  try {
+    var saved = localStorage.getItem('teatralno_admin_token');
+    if (saved) { $('token').value = saved; $('setup').open = false; load(); }
+    else { $('setup').open = true; }
+  } catch (e) { $('setup').open = true; }
+})();
+</script>
+</body>
+</html>
