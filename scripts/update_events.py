@@ -38,36 +38,41 @@ def meta(soup, *keys):
     return ""
 
 def extract_description(soup):
-    """Collect visible editorial text between the description heading and next section."""
+    """Read editorial Tilda text blocks following the description section heading."""
     section_names = {"о программе", "о спектакле", "о постановке", "о концерте"}
     stop_names = {
-        "творческая группа", "о спектакле в СМИ", "о концерте в СМИ",
-        "о постановке в СМИ", "о театре", "купить билет",
+        "творческая группа", "о спектакле в сми", "о концерте в сми",
+        "о постановке в сми", "о театре", "галерея", "купить билет",
+        "ближайшие события", "другие спектакли",
     }
-    for text_node in soup.find_all(string=True):
-        heading_text = clean(str(text_node)).lower().replace("ё", "е")
-        if heading_text not in section_names:
+    # Tilda pages commonly render headings and paragraphs as .tn-atom divs,
+    # not semantic h2/p elements. Keep DOM order and deduplicate nested text.
+    nodes = soup.select(".tn-atom, p, h1, h2, h3, h4, h5, h6")
+    values = []
+    for node in nodes:
+        if node.find_parent(class_="tn-atom"):
             continue
-        parts = []
-        seen = set()
-        for node in text_node.find_all_next(string=True):
-            value = clean(str(node))
-            normalized = value.lower().replace("ё", "е")
-            if normalized in stop_names:
+        value = clean(node.get_text(" ", strip=True))
+        if value:
+            values.append(value)
+    active = False
+    parts = []
+    seen = set()
+    for value in values:
+        normalized = value.lower().replace("ё", "е")
+        if normalized in section_names:
+            if active and parts:
                 break
-            parent = node.parent
-            if parent and parent.name in ("script", "style", "noscript"):
-                continue
-            if not value or normalized in section_names:
-                continue
-            # Ignore repeated nested text and obvious interface labels.
-            if value in seen or normalized in {"поделиться", "подробнее"}:
-                continue
+            active = True
+            continue
+        if active and normalized in stop_names:
+            break
+        if not active:
+            continue
+        if value not in seen and normalized not in {"поделиться", "подробнее"}:
             seen.add(value)
             parts.append(value)
-        if parts:
-            return clean(" ".join(parts))
-    return ""
+    return clean(" ".join(parts))
 
 def discover():
     found = set()
@@ -190,17 +195,26 @@ def main():
         raise RuntimeError("No event pages discovered; existing events.json was left untouched.")
     events = []
     failed_pages = []
+    previous_by_url = {e.get("url", "").rstrip("/"): e for e in previous}
     for url in urls:
         try:
             event = extract_event(url)
             if event:
+                # Never erase a previously populated description when a page
+                # temporarily omits its editorial block or changes its markup.
+                old = previous_by_url.get(url.rstrip("/"))
+                if old and not event.get("description"):
+                    event["description"] = old.get("description", "")
                 events.append(event)
         except Exception as exc:
             failed_pages.append(url)
-            print(f"Failed to read {url}: {exc}",file=sys.stderr)
+            old = previous_by_url.get(url.rstrip("/"))
+            if old:
+                events.append(old)
+                print(f"WARNING: kept previous entry for {url}: {exc}", file=sys.stderr)
+            else:
+                print(f"WARNING: skipped unavailable new page {url}: {exc}", file=sys.stderr)
         time.sleep(0.2)
-    if failed_pages:
-        raise RuntimeError(f"{len(failed_pages)} pages failed; existing events.json was left untouched.")
     if not events:
         raise RuntimeError("No current event pages parsed; existing events.json was left untouched.")
     unique = {e["url"].rstrip("/"):e for e in events}
