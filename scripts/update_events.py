@@ -66,11 +66,10 @@ def extract_date(text):
         hour, minute = map(int, clock.split(":")) if clock else (0,0)
         try:
             dt = datetime(now.year, MONTHS[month_name.lower()], int(day), hour, minute)
+            # Dates on event pages often omit the year. If this year's
+            # occurrence has passed, treat it as the next annual occurrence.
             if dt.date() < now.date():
-                if now.month >= 10 and dt.month <= 3 and dt.month < now.month:
-                    dt = dt.replace(year=now.year + 1)
-                else:
-                    continue
+                dt = dt.replace(year=now.year + 1)
             if dt >= now.replace(hour=0,minute=0,second=0,microsecond=0):
                 candidates.append(dt)
         except ValueError:
