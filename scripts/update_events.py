@@ -80,10 +80,13 @@ def is_editorial_description(value):
     value = clean(value)
     if len(value) < 100:
         return False
-    if re.search(r"(?:купить билеты|билеты и расписание|купить билет|афиша на сайте|\|)", value, re.I):
+    if re.search(
+        r"(?:купить билеты|билеты и расписание|купить билет|афиша на сайте|\\||"
+        r"отзыв\\s+зрителя|хотите\\s+оставить\\s+отзыв|оставить\\s+отзыв)",
+        value, re.I
+    ):
         return False
     return True
-
 
 def extract_venue(soup):
     """Extract venue/address lines only; never append following section text."""
