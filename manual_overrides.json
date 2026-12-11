@@ -10,6 +10,16 @@
       "fields": {
         "subtitle": "Пластическая драма от творческой группировки Спика тест 2"
       }
+    },
+    "url:https://teatralno.ru/vishnya": {
+      "match": {
+        "id": null,
+        "url": "https://teatralno.ru/vishnya",
+        "title": "Мой дедушка был вишней"
+      },
+      "fields": {
+        "duration": "1:00"
+      }
     }
   }
 }
