@@ -30,6 +30,16 @@
       "fields": {
         "duration": "2:00"
       }
+    },
+    "url:https://teatralno.ru/portals": {
+      "match": {
+        "id": null,
+        "url": "https://teatralno.ru/portals",
+        "title": "Порталы (Portals)"
+      },
+      "fields": {
+        "duration": "1:30"
+      }
     }
   }
 }
