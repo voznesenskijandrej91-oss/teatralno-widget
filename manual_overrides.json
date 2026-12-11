@@ -72,6 +72,17 @@
       "fields": {
         "subtitle": "Аудиоспектакль для двоих"
       }
+    },
+    "url:https://play.teatralno.ru/tancyi": {
+      "match": {
+        "id": null,
+        "url": "https://play.teatralno.ru/tancyi",
+        "title": "настя, танцуй!"
+      },
+      "fields": {
+        "title": "Настя, танцуй!",
+        "subtitle": "Аудиоспектакль-променад по центру города"
+      }
     }
   }
 }
