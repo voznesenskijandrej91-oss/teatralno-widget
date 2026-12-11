@@ -41,6 +41,17 @@
       "fields": {
         "duration": "1:30"
       }
+    },
+    "url:https://teatralno.ru/navazhdeniye": {
+      "match": {
+        "id": null,
+        "url": "https://teatralno.ru/navazhdeniye",
+        "title": "Наваждение"
+      },
+      "fields": {
+        "subtitle": "Пластическая драма",
+        "duration": "1:00"
+      }
     }
   }
 }
