@@ -20,6 +20,16 @@
       "fields": {
         "duration": "1:00"
       }
+    },
+    "url:https://teatralno.ru/frolova": {
+      "match": {
+        "id": null,
+        "url": "https://teatralno.ru/frolova",
+        "title": "Елена Фролова в Омске. Рождественский концерт"
+      },
+      "fields": {
+        "duration": "2:00"
+      }
     }
   }
 }
