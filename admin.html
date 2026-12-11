@@ -249,7 +249,7 @@
     var fields = {};
     state.fields.forEach(function (f) {
       var el = $('f_' + f);
-      if (el.dataset.touched) fields[f] = el.value;
+      if (el.dataset.touched) fields[f] = el.value.trim();
     });
     var key = keyOf(ev);
     var o = state.overrides;
@@ -277,7 +277,7 @@
       })
       .then(function (j) {
         state.sha = j.content.sha;
-        say('Сохранено. Правка применится при ближайшем обновлении афиши.', 'ok');
+        say('Сохранено. Афиша обновится сама, обычно за 2–3 минуты (на сайте нажмите Ctrl+F5).', 'ok');
         renderList(); renderEditor();
       })
       .catch(function (e) { say(e.message, 'err'); });
