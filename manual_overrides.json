@@ -93,6 +93,16 @@
       "fields": {
         "subtitle": "Саунд-спектакль в колесе обозрения"
       }
+    },
+    "url:https://play.teatralno.ru/ostanovka": {
+      "match": {
+        "id": null,
+        "url": "https://play.teatralno.ru/ostanovka",
+        "title": "Следующая остановка"
+      },
+      "fields": {
+        "subtitle": "Аудиоспектакль-променад в трамвае"
+      }
     }
   }
 }
