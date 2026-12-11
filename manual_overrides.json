@@ -83,6 +83,16 @@
         "title": "Настя, танцуй!",
         "subtitle": "Аудиоспектакль-променад по центру города"
       }
+    },
+    "url:https://play.teatralno.ru/kasatsya": {
+      "match": {
+        "id": null,
+        "url": "https://play.teatralno.ru/kasatsya",
+        "title": "Слегка касаться земли"
+      },
+      "fields": {
+        "subtitle": "Саунд-спектакль в колесе обозрения"
+      }
     }
   }
 }
