@@ -62,6 +62,16 @@
       "fields": {
         "duration": "1:40"
       }
+    },
+    "url:https://play.teatralno.ru/vzaimodeystvye": {
+      "match": {
+        "id": null,
+        "url": "https://play.teatralno.ru/vzaimodeystvye",
+        "title": "Взаимо ⇄ Действие"
+      },
+      "fields": {
+        "subtitle": "Аудиоспектакль для двоих"
+      }
     }
   }
 }
