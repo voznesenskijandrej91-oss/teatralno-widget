@@ -1,1 +1,15 @@
-{"version": 1, "events": {}}
+{
+  "version": 1,
+  "events": {
+    "url:https://teatralno.ru/spika": {
+      "match": {
+        "id": null,
+        "url": "https://teatralno.ru/spika",
+        "title": "Стая"
+      },
+      "fields": {
+        "title": "Стая тест"
+      }
+    }
+  }
+}
