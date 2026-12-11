@@ -52,6 +52,16 @@
         "subtitle": "Пластическая драма",
         "duration": "1:00"
       }
+    },
+    "url:https://teatralno.ru/razvey": {
+      "match": {
+        "id": null,
+        "url": "https://teatralno.ru/razvey",
+        "title": "Ольга Савельева в Омске"
+      },
+      "fields": {
+        "duration": "1:40"
+      }
     }
   }
 }
