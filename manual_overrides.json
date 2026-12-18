@@ -103,6 +103,18 @@
       "fields": {
         "subtitle": "Аудиоспектакль-променад в трамвае"
       }
+    },
+    "url:https://teatralno.ru/ptica": {
+      "match": {
+        "id": null,
+        "url": "https://teatralno.ru/ptica",
+        "title": "СИНЯЯ ПТИЦА"
+      },
+      "fields": {
+        "title": "Синяя птица",
+        "subtitle": "Красивая история для всей семьи",
+        "venue": "Дом ветеранов, улица Партизанская, 12"
+      }
     }
   }
 }
