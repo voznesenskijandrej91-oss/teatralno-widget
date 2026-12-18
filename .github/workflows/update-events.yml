@@ -41,6 +41,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
       - name: Commit updated catalogue
+        id: commit
         if: github.event_name != 'pull_request'
         run: |
           if ! git diff --quiet -- events.json; then
@@ -50,6 +51,13 @@ jobs:
             git commit -m "chore: update event catalogue"
             git pull --rebase
             git push
+            echo "changed=true" >> "$GITHUB_OUTPUT"
           else
             echo "The event catalogue is already up to date."
           fi
+      - name: Update VK community widget
+        if: github.event_name != 'pull_request' && (steps.commit.outputs.changed == 'true' || github.event_name == 'workflow_dispatch')
+        continue-on-error: true
+        env:
+          VK_WIDGET_TOKEN: ${{ secrets.VK_WIDGET_TOKEN }}
+        run: python scripts/vk_widget_sync.py
