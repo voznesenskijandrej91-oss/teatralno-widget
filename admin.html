@@ -94,6 +94,15 @@
   <section class="panel" aria-label="Редактирование" id="editor">
     <div class="empty">Выберите мероприятие слева.</div>
   </section>
+  <section class="panel full" aria-label="Точки на карте">
+    <details id="placesBox">
+      <summary>Точки на карте</summary>
+      <p class="auto">Вставьте координаты из 2ГИС, например 54.95629, 73.39164. Пустое поле — кнопка будет искать площадку по названию.</p>
+      <div id="places"><div class="empty">Сначала подключитесь к GitHub.</div></div>
+      <div class="row" style="margin-top:12px"><button id="savePlaces" class="primary" disabled>Сохранить точки</button></div>
+      <p id="placesMsg" role="status" class="auto"></p>
+    </details>
+  </section>
 </main>
 
 <script>
@@ -161,6 +170,7 @@
       .then(function () {
         say('Загружено мероприятий: ' + state.events.length + '.', 'ok');
         renderList();
+        loadPlaces();
       })
       .catch(function (e) { say('Не удалось загрузить: ' + e.message + '. Проверьте токен и название репозитория.', 'err'); });
   }
@@ -282,6 +292,92 @@
       })
       .catch(function (e) { say(e.message, 'err'); });
   }
+
+  // ---- Точки на карте (places.json) ----
+  var PLACES_PATH = 'places.json';
+  // Проверенные точки: подставляются в пустые поля, записываются только после «Сохранить точки».
+  var KNOWN = {
+    'Остановка «Трамвайное депо»': '54.95629, 73.39164',
+    'Сквер имени Дзержинского, рядом с подземным переходом на улице Интернациональной': '54.990877, 73.372417'
+  };
+  var places = { data: {}, sha: null };
+
+  function saySp(text) { $('placesMsg').textContent = text; }
+
+  // Возвращает «широта, долгота», '' для пустого поля или null, если это не точка в Омской области.
+  function parsePoint(text) {
+    if (!text.trim()) return '';
+    var m = text.trim().match(/^(\d+\.\d+)\s*[,;\s]\s*(\d+\.\d+)$/);
+    if (!m) return null;
+    var lat = Number(m[1]), lon = Number(m[2]);
+    if (lat < 53 || lat > 59 || lon < 70 || lon > 77) return null;
+    return m[1] + ', ' + m[2];
+  }
+
+  function loadPlaces() {
+    $('savePlaces').disabled = true;
+    var branch = encodeURIComponent($('branch').value.trim());
+    fetch(api(PLACES_PATH) + '?ref=' + branch, { headers: headers(), cache: 'no-store' })
+      .then(function (r) {
+        if (r.status === 404) return { data: {}, sha: null };
+        if (!r.ok) throw new Error('places.json: ' + r.status);
+        return r.json().then(function (j) { return { data: JSON.parse(b64decode(j.content)), sha: j.sha }; });
+      })
+      .then(function (p) { places = p; renderPlaces(); $('savePlaces').disabled = false; saySp(''); })
+      .catch(function (e) { saySp('Не удалось загрузить точки: ' + e.message); });
+  }
+
+  function renderPlaces() {
+    var box = $('places'); box.innerHTML = '';
+    var names = Object.keys(places.data);
+    state.events.forEach(function (ev) {
+      var v = (ev.venue || '').trim();
+      if (v && v.indexOf('уточняется') === -1 && names.indexOf(v) === -1) names.push(v);
+    });
+    names.forEach(function (name) {
+      var lab = document.createElement('label'); lab.textContent = name;
+      var row = document.createElement('div'); row.className = 'row';
+      var input = document.createElement('input'); input.type = 'text'; input.style.flex = '1 1 220px'; input.style.width = 'auto';
+      input.dataset.place = name; input.setAttribute('aria-label', 'Координаты: ' + name);
+      input.value = places.data[name] || KNOWN[name] || '';
+      var check = document.createElement('button'); check.type = 'button'; check.textContent = 'Проверить в 2ГИС';
+      check.onclick = function () {
+        var p = parsePoint(input.value);
+        if (p === null) { saySp('Не похоже на координаты в Омске: ' + name); return; }
+        var url = p ? 'https://2gis.ru/omsk/geo/' + p.split(', ').reverse().join(',')
+                    : 'https://2gis.ru/omsk/search/' + encodeURIComponent(name);
+        window.open(url, '_blank', 'noopener');
+      };
+      row.appendChild(input); row.appendChild(check);
+      box.appendChild(lab); box.appendChild(row);
+    });
+  }
+
+  $('savePlaces').onclick = function () {
+    var out = {}, bad = [];
+    Array.prototype.forEach.call($('places').querySelectorAll('input'), function (i) {
+      var p = parsePoint(i.value);
+      if (p === null) bad.push(i.dataset.place); else if (p) out[i.dataset.place] = p;
+    });
+    if (bad.length) { saySp('Не сохранено. Проверьте координаты: ' + bad.join('; ')); return; }
+    var body = {
+      message: 'Точки на карте',
+      content: b64encode(JSON.stringify(out, null, 2) + '\n'),
+      branch: $('branch').value.trim()
+    };
+    if (places.sha) body.sha = places.sha;
+    $('savePlaces').disabled = true; saySp('Сохраняю…');
+    fetch(api(PLACES_PATH), { method: 'PUT', headers: headers({ 'Content-Type': 'application/json' }), body: JSON.stringify(body) })
+      .then(function (r) {
+        if (r.status === 409 || r.status === 422) throw new Error('Файл изменился в другом месте. Обновите страницу и повторите.');
+        if (r.status === 401 || r.status === 403 || r.status === 404) throw new Error('Нет прав на запись. Проверьте токен.');
+        if (!r.ok) throw new Error('Ошибка GitHub ' + r.status);
+        return r.json();
+      })
+      .then(function (j) { places = { data: out, sha: j.content.sha }; saySp('Точки сохранены.'); })
+      .catch(function (e) { saySp(e.message); })
+      .then(function () { $('savePlaces').disabled = false; });
+  };
 
   // ---- События интерфейса ----
   $('connect').onclick = function () {
