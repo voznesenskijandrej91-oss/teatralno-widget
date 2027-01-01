@@ -78,6 +78,7 @@
  .warn { color: #c0392b; }
  .quick { display: flex; gap: 8px; } .quick .certificate-link { flex: 1; margin: 0; padding: 9px 8px; }
  .quick-hint { color: var(--muted); font-size: 12px; text-align: center; margin-top: 5px; }
+ .share { background: none; border: 0; color: #f3cd79; font: inherit; font-size: 14px; font-weight: 600; padding: 10px 0 0; cursor: pointer; }
 </style>
 <style>
  /* НОВОГОДНЕЕ ОФОРМЛЕНИЕ. Чтобы выключить, уберите class="ny" в строке <html ...> */
@@ -265,6 +266,35 @@
  }
  function short(mon) { return mon.slice(0, 3); }
 
+  /* «Поделиться»: копирует ссылку на спектакль */
+  function copyOld(text) {
+    var t = document.createElement('textarea'); t.value = text; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0';
+    document.body.appendChild(t); t.select(); t.setSelectionRange(0, text.length);
+    var ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+    t.remove(); return ok;
+  }
+  function copyText(text) {
+    var web = function () {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        return navigator.clipboard.writeText(text).catch(function () { if (!copyOld(text)) throw new Error('copy'); });
+      }
+      return copyOld(text) ? Promise.resolve() : Promise.reject(new Error('copy'));
+    };
+    if (isVk && bridge) return bridge.send('VKWebAppCopyText', { text: text }).catch(web);
+    return web();
+  }
+  function shareButton(url, slug) {
+    var b = el('button', 'share', '🔗 Поделиться');
+    b.onclick = function () {
+      track('share_click', '/click/share/' + slug, 'Поделиться', { event: slug });
+      copyText(url).then(function () {
+        b.textContent = 'Ссылка скопирована';
+        setTimeout(function () { b.textContent = '🔗 Поделиться'; }, 2000);
+      }).catch(function () { b.textContent = url; b.style.userSelect = 'text'; b.style.wordBreak = 'break-all'; });
+    };
+    return b;
+  }
+
  function card(e) {
  var p = parts(e), slug = slugOf(e.url);
  var c = el('article', 'card'); c.id = slug;
@@ -301,6 +331,7 @@
  var buy = el('a', 'buy', 'Купить билет');
  bindExternal(buy, e.url, slug, { goal: 'buy_click', hit: '/click/buy/' + slug, title: 'Купить билет: ' + e.title, params: { event: slug } });
  b.appendChild(buy);
+ b.appendChild(shareButton(e.url, slug));
  c.appendChild(b);
  return c;
  }
