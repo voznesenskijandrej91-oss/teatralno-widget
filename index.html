@@ -28,6 +28,7 @@
  .filters::-webkit-scrollbar { display: none; }
  .certificate-link { display: block; width: 100%; margin: 2px 0 8px; padding: 11px 14px; border: 1px solid var(--accent); border-radius: 14px; background: transparent; color: var(--accent); text-align: center; text-decoration: none; font-size: 14px; font-weight: 750; cursor: pointer; }
  .certificate-link:active { opacity: .8; }
+ .certificate-link small { display: block; margin-top: 2px; font-size: 12px; font-weight: 500; color: var(--muted); }
  .fchip { flex: none; border: 0; background: var(--chip); color: var(--text); border-radius: 16px; padding: 8px 14px; cursor: pointer;
  font: inherit; font-size: 14px; font-weight: 600; text-align: center; min-width: 64px; }
  .fchip small { display: block; font-size: 11px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
@@ -89,6 +90,7 @@
  <div class="brand"><h1>Афиша</h1><div class="sub">«Театрально! Омск»</div></div>
  <div class="filters" id="filters"></div>
  <a class="certificate-link" id="certificate" href="https://play.teatralno.ru/gift" target="_blank" rel="noopener noreferrer">🎁 Подарочный сертификат на аудиоспектакли</a>
+ <a class="certificate-link" id="bonus" href="https://iframeab-pre12722.intickets.ru/" target="_blank" rel="noopener noreferrer">⭐ Мои баллы<small>На открывшейся странице нажмите «Вход»</small></a>
  </div></div>
  <div class="wrap">
  <div id="list"><div class="cards"><div class="skel"></div><div class="skel"></div></div></div>
@@ -114,6 +116,7 @@
 <script>
  var SITE = 'https://teatralno.ru/';
  var CERTIFICATE_URL = 'https://play.teatralno.ru/gift';
+ var BONUS_URL = 'https://iframeab-pre12722.intickets.ru/'; /* вход в программу лояльности Intickets */
  var METRIKA_ID = 114121198; /* номер вашего счетчика Яндекс.Метрики (0 — статистика отключена) */
  var SHOW_DESCRIPTION = true; /* описание в карточках: true — показывать, false — скрыть */
  var $ = function (id) { return document.getElementById(id); };
@@ -196,6 +199,7 @@
  if (METRIKA_ID) $('stat').style.display = 'block';
  bindExternal($('site'), SITE, 'all', { goal: 'site_click', hit: '/click/site', title: 'Вся афиша на сайте', params: {} });
  bindExternal($('certificate'), CERTIFICATE_URL, 'certificate', { goal: 'certificate_click', hit: '/click/certificate', title: 'Подарочный сертификат', params: {} });
+ bindExternal($('bonus'), BONUS_URL, 'bonus', { goal: 'bonus_click', hit: '/click/bonus', title: 'Мои баллы', params: {} });
 
  function startParam() {
  var raw = '';
