@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru">
+<html lang="ru" class="ny">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -76,6 +76,29 @@
  .setup .info { background: var(--chip); border-radius: 10px; padding: 10px 14px; margin-bottom: 16px; font-size: 14px; }
  #log { margin-top: 14px; font-size: 14px; white-space: pre-wrap; }
  .warn { color: #c0392b; }
+</style>
+<style>
+ /* НОВОГОДНЕЕ ОФОРМЛЕНИЕ. Чтобы выключить, уберите class="ny" в строке <html ...> */
+ html.ny, html.ny[data-theme="dark"] { --bg: #0e2b21; --card: #163a2d; --text: #fbf6e9; --muted: #b8ccc0; --accent: #b92335; --accent-text: #ffffff; --chip: #204a3a; --line: #2f5a48; --shadow: 0 6px 24px rgba(0,0,0,.28); }
+ .ny .certificate-link { border-color: #e9bd62; color: #f3cd79; }
+ .ny .link, .ny .more { color: #f3cd79; }
+ .ny h1 { color: #f3cd79; }
+ .ny h1::before { content: "🎄 "; }
+ .ny .card { border-color: #8d7440; }
+ .ny .card.hl { outline-color: #f3cd79; }
+ .ny .top .wrap::before { content: ""; display: block; height: 14px; margin-bottom: 6px;
+   background: radial-gradient(circle at 10px 8px, #ff5260 4px, transparent 5px) 0 0 / 80px 14px,
+     radial-gradient(circle at 30px 8px, #ffd45c 4px, transparent 5px) 0 0 / 80px 14px,
+     radial-gradient(circle at 50px 8px, #5fe08a 4px, transparent 5px) 0 0 / 80px 14px,
+     radial-gradient(circle at 70px 8px, #6cc4ff 4px, transparent 5px) 0 0 / 80px 14px,
+     linear-gradient(#8d7440, #8d7440) 0 3px / 100% 1px no-repeat; }
+ .ny body::after { content: ""; position: fixed; inset: 0; z-index: 20; pointer-events: none; opacity: .55;
+   background-image: radial-gradient(circle at 20px 30px, #fff 1.5px, transparent 2.5px),
+     radial-gradient(circle at 110px 90px, #fff 2px, transparent 3px),
+     radial-gradient(circle at 70px 170px, #fff 1px, transparent 2px);
+   background-size: 180px 220px; animation: snow 11s linear infinite; }
+ @keyframes snow { to { background-position: 0 220px; } }
+ @media (prefers-reduced-motion: reduce) { .ny body::after { display: none; } }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@vkontakte/vk-bridge@2/dist/browser.min.js"></script>
 <script src="https://st.max.ru/js/max-web-app.js"></script>
