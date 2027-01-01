@@ -76,6 +76,8 @@
  .setup .info { background: var(--chip); border-radius: 10px; padding: 10px 14px; margin-bottom: 16px; font-size: 14px; }
  #log { margin-top: 14px; font-size: 14px; white-space: pre-wrap; }
  .warn { color: #c0392b; }
+ .quick { display: flex; gap: 8px; } .quick .certificate-link { flex: 1; margin: 0; padding: 9px 8px; }
+ .quick-hint { color: var(--muted); font-size: 12px; text-align: center; margin-top: 5px; }
 </style>
 <style>
  /* НОВОГОДНЕЕ ОФОРМЛЕНИЕ. Чтобы выключить, уберите class="ny" в строке <html ...> */
@@ -112,10 +114,13 @@
  <div class="top"><div class="wrap">
  <div class="brand"><h1>Афиша</h1><div class="sub">«Театрально! Омск»</div></div>
  <div class="filters" id="filters"></div>
- <a class="certificate-link" id="certificate" href="https://play.teatralno.ru/gift" target="_blank" rel="noopener noreferrer">🎁 Подарочный сертификат на аудиоспектакли</a>
- <a class="certificate-link" id="bonus" href="https://iframeab-pre12722.intickets.ru/" target="_blank" rel="noopener noreferrer">⭐ Мои баллы<small>На открывшейся странице нажмите «Вход»</small></a>
  </div></div>
  <div class="wrap">
+ <div class="quick">
+ <a class="certificate-link" id="certificate" href="https://play.teatralno.ru/gift" target="_blank" rel="noopener noreferrer">🎁 Сертификат</a>
+ <a class="certificate-link" id="bonus" href="https://iframeab-pre12722.intickets.ru/" target="_blank" rel="noopener noreferrer">⭐ Мои баллы</a>
+ </div>
+ <div class="quick-hint">Баллы: нажмите «Вход» на открывшейся странице</div>
  <div id="list"><div class="cards"><div class="skel"></div><div class="skel"></div></div></div>
  <div class="foot"><a class="link" id="site" href="https://teatralno.ru/" target="_blank" rel="noopener noreferrer">Вся афиша на teatralno.ru</a><div class="stat" id="stat" style="display:none">Статистика посещений: Яндекс.Метрика</div></div>
  </div>
