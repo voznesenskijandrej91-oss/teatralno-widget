@@ -79,6 +79,7 @@
  .quick { display: flex; gap: 8px; } .quick .certificate-link { flex: 1; margin: 0; padding: 9px 8px; }
  .quick-hint { color: var(--muted); font-size: 12px; text-align: center; margin-top: 5px; }
  .share { background: none; border: 0; color: #f3cd79; font: inherit; font-size: 14px; font-weight: 600; padding: 10px 0 0; cursor: pointer; }
+ .actions { display: flex; justify-content: space-around; flex-wrap: wrap; gap: 8px; } a.share { text-decoration: none; }
 </style>
 <style>
  /* НОВОГОДНЕЕ ОФОРМЛЕНИЕ. Чтобы выключить, уберите class="ny" в строке <html ...> */
@@ -295,7 +296,28 @@
     return b;
   }
 
- function card(e) {
+ var PLACES = {}; /* places.json: площадка -> «широта, долгота», заполняется в admin.html */
+
+  /* «Как добраться»: точка из places.json, иначе поиск площадки в 2ГИС */
+  function routeLink(venue, slug) {
+    venue = (venue || '').trim();
+    if (!venue || venue.indexOf('уточняется') !== -1) return null;
+    var m = /^\s*(\d+\.\d+)\s*,\s*(\d+\.\d+)\s*$/.exec(PLACES[venue] || '');
+    var url = m ? 'https://2gis.ru/omsk/geo/' + m[2] + ',' + m[1] : 'https://2gis.ru/omsk/search/' + encodeURIComponent(venue);
+    var a = el('a', 'share', '📍 Как добраться');
+    a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+    a.addEventListener('click', function (ev) {
+      track('route_click', '/click/route/' + slug, 'Как добраться', { event: slug });
+      var app = maxApp || tgApp;
+      if (app && typeof app.openLink === 'function') {
+        ev.preventDefault();
+        try { app.openLink(url); } catch (e) { window.open(url, '_blank'); }
+      }
+    });
+    return a;
+  }
+
+  function card(e) {
  var p = parts(e), slug = slugOf(e.url);
  var c = el('article', 'card'); c.id = slug;
  var poster = el('div', 'poster');
@@ -331,7 +353,11 @@
  var buy = el('a', 'buy', 'Купить билет');
  bindExternal(buy, e.url, slug, { goal: 'buy_click', hit: '/click/buy/' + slug, title: 'Купить билет: ' + e.title, params: { event: slug } });
  b.appendChild(buy);
- b.appendChild(shareButton(e.url, slug));
+ var actions = el('div', 'actions');
+    actions.appendChild(shareButton(e.url, slug));
+    var route = routeLink(e.venue, slug);
+    if (route) actions.appendChild(route);
+    b.appendChild(actions);
  c.appendChild(b);
  return c;
  }
@@ -389,7 +415,9 @@
  }
 
  function loadAfisha() {
- fetch('events.json?t=' + Date.now()).then(function (r) {
+ var places = fetch('places.json?t=' + Date.now()).then(function (r) { return r.ok ? r.json() : {}; })
+      .then(function (j) { PLACES = j || {}; }).catch(function () {});
+    places.then(function () { return fetch('events.json?t=' + Date.now()); }).then(function (r) {
  if (!r.ok) throw new Error(r.status);
  return r.json();
  }).then(function (events) {
