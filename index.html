@@ -508,5 +508,42 @@
 
  if (location.hash === '#setup') initSetup(); else loadAfisha();
 </script>
+<!-- РЫЖИК: начало. Чтобы выключить лисёнка, замените true на false в строке var RYZHIK -->
+<style>
+#ryz{position:fixed;left:6px;bottom:env(safe-area-inset-bottom,0px);z-index:30;width:92px;border:0;background:none;padding:0;cursor:pointer;transition:transform .6s;transform:translateX(-120px)}
+#ryz svg{display:block;width:100%}
+#ryz.out{transform:none}#ryz.hide{transform:translate(-14px,62%)}
+#ryz.run{animation:rz-hop .4s ease-in-out 5}@keyframes rz-hop{50%{margin-bottom:16px}}
+#ryz.run .l1,#ryz.run .l2{animation:rz-leg .4s ease-in-out 5}#ryz.run .l2{animation-delay:.2s}@keyframes rz-leg{50%{transform:translateY(-16px)}}
+#ryz .tail{transform-origin:150px 205px;animation:rz-wag 1.6s ease-in-out infinite}@keyframes rz-wag{50%{transform:rotate(9deg)}}
+#ryz .paw{transform-origin:160px 180px}#ryz.wave .paw{animation:rz-wave .5s ease-in-out 4}@keyframes rz-wave{0%,100%{transform:rotate(-20deg)}50%{transform:rotate(-140deg)}}
+#ryz-say{position:fixed;left:102px;max-width:190px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:30;background:#fff;color:#2b1a12;border-radius:14px;padding:8px 11px;font-size:13px;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.3);display:none}
+@media (prefers-reduced-motion:reduce){#ryz,#ryz *{animation:none!important;transition:none!important}}
+</style>
+<script>
+(function () {
+  var RYZHIK = true;
+  if (!RYZHIK || location.hash === '#setup') return;
+  var say = document.createElement('div'); say.id = 'ryz-say'; say.setAttribute('role', 'status');
+  var fox = document.createElement('button'); fox.id = 'ryz'; fox.type = 'button'; fox.setAttribute('aria-label', 'Лисёнок Рыжик');
+  fox.innerHTML = "<svg viewBox=\"0 0 240 275\" aria-hidden=\"true\"><path class=\"tail\" d=\"M150 225Q240 235 220 140Q205 175 150 180Z\" fill=\"#e8772e\"/><circle class=\"tail\" cx=\"216\" cy=\"150\" r=\"13\" fill=\"#fff5e8\"/><rect class=\"l1\" x=\"70\" y=\"225\" width=\"22\" height=\"40\" rx=\"11\" fill=\"#5a2d1a\"/><rect class=\"l2\" x=\"130\" y=\"225\" width=\"22\" height=\"40\" rx=\"11\" fill=\"#5a2d1a\"/><ellipse cx=\"111\" cy=\"200\" rx=\"55\" ry=\"45\" fill=\"#f08a3c\"/><ellipse cx=\"111\" cy=\"210\" rx=\"30\" ry=\"30\" fill=\"#fff5e8\"/><rect class=\"paw\" x=\"150\" y=\"170\" width=\"20\" height=\"48\" rx=\"10\" fill=\"#e8772e\"/><g transform=\"translate(11 0)\"><path d=\"M45 85 L40 22 L90 55Z\" fill=\"#e8772e\"/><path d=\"M155 85 L160 22 L110 55Z\" fill=\"#e8772e\"/>\n<path d=\"M52 68 L50 38 L74 55Z\" fill=\"#5a2d1a\"/><path d=\"M148 68 L150 38 L126 55Z\" fill=\"#5a2d1a\"/>\n<ellipse cx=\"100\" cy=\"108\" rx=\"66\" ry=\"58\" fill=\"#f08a3c\"/>\n<path d=\"M36 112 Q70 108 100 128 Q130 108 164 112 Q150 164 100 166 Q50 164 36 112Z\" fill=\"#fff5e8\"/>\n<circle cx=\"74\" cy=\"103\" r=\"9\" fill=\"#2b1a12\"/><circle cx=\"126\" cy=\"103\" r=\"9\" fill=\"#2b1a12\"/><circle cx=\"77\" cy=\"100\" r=\"3\" fill=\"#fff\"/><circle cx=\"129\" cy=\"100\" r=\"3\" fill=\"#fff\"/>\n<ellipse cx=\"100\" cy=\"130\" rx=\"9\" ry=\"7\" fill=\"#2b1a12\"/><path d=\"M88 143 Q100 152 112 143\" stroke=\"#2b1a12\" stroke-width=\"3\" fill=\"none\" stroke-linecap=\"round\"/>\n<circle cx=\"60\" cy=\"126\" r=\"8\" fill=\"#ff9d8a\" opacity=\".6\"/><circle cx=\"140\" cy=\"126\" r=\"8\" fill=\"#ff9d8a\" opacity=\".6\"/>\n<path d=\"M36 105 C30 25 170 25 164 105\" stroke=\"#39506b\" stroke-width=\"9\" fill=\"none\"/>\n<rect x=\"22\" y=\"88\" width=\"24\" height=\"40\" rx=\"11\" fill=\"#4f6f95\"/><rect x=\"154\" y=\"88\" width=\"24\" height=\"40\" rx=\"11\" fill=\"#4f6f95\"/></g><g transform=\"translate(11 0)\" id=\"ryz-wear\"></g></svg>";
+  document.body.appendChild(say); document.body.appendChild(fox);
+  var wear = {"w": "<path d=\"M62 60 Q100 -8 138 60Z\" fill=\"#c4283c\"/><rect x=\"58\" y=\"52\" width=\"84\" height=\"15\" rx=\"7\" fill=\"#fff\"/><circle cx=\"100\" cy=\"22\" r=\"11\" fill=\"#fff\" stroke=\"#c9c3bb\" stroke-width=\"3\"/><rect x=\"58\" y=\"158\" width=\"84\" height=\"18\" rx=\"9\" fill=\"#c4283c\"/><rect x=\"122\" y=\"164\" width=\"18\" height=\"30\" rx=\"6\" fill=\"#c4283c\"/>", "s": "<circle cx=\"140\" cy=\"45\" r=\"10\" fill=\"#ff9fc0\"/><circle cx=\"153\" cy=\"55\" r=\"10\" fill=\"#ff9fc0\"/><circle cx=\"148\" cy=\"70\" r=\"10\" fill=\"#ff9fc0\"/><circle cx=\"132\" cy=\"70\" r=\"10\" fill=\"#ff9fc0\"/><circle cx=\"127\" cy=\"55\" r=\"10\" fill=\"#ff9fc0\"/><circle cx=\"140\" cy=\"58\" r=\"8\" fill=\"#ffd45c\"/>", "u": "<path d=\"M62 62 Q100 20 138 62Z\" fill=\"#2f8fc4\"/><path d=\"M118 60 Q168 52 170 66 Q140 70 118 64Z\" fill=\"#23709b\"/>", "a": "<path d=\"M128 34 Q170 20 168 62 Q132 72 128 34Z\" fill=\"#d9a321\"/><path d=\"M128 34 L166 62\" stroke=\"#8a5a10\" stroke-width=\"3\"/><rect x=\"58\" y=\"158\" width=\"84\" height=\"16\" rx=\"8\" fill=\"#5f7d4a\"/>"}, m = new Date().getMonth() + 1;
+  fox.querySelector('#ryz-wear').innerHTML = wear[m === 12 || m <= 2 ? 'w' : m <= 5 ? 's' : m <= 8 ? 'u' : 'a'];
+  var phrases = ['Привет, я Рыжик! Пойдём в театр?', 'Не забудьте про баллы!', 'Сертификат — отличный подарок!', 'Поделитесь спектаклем с другом!'];
+  var timers = [], i = 0;
+  function later(fn, ms) { timers.push(setTimeout(fn, ms)); }
+  function hide() { timers.forEach(clearTimeout); say.style.display = 'none'; fox.className = 'hide'; }
+  function show() {
+    timers.forEach(clearTimeout); timers = []; say.style.display = 'none';
+    say.textContent = phrases[i++ % phrases.length]; fox.className = 'out run';
+    later(function () { fox.className = 'out wave'; say.style.display = 'block'; }, 2000);
+    later(hide, 5000);
+  }
+  fox.onclick = show; say.onclick = hide;
+  later(show, 900);
+})();
+</script>
+<!-- РЫЖИК: конец -->
 </body><script src="organizer.js"></script>
 </html>
