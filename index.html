@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru" class="ny">
+<html lang="ru">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -78,7 +78,7 @@
  .warn { color: #c0392b; }
  .quick { display: flex; gap: 8px; } .quick .certificate-link { flex: 1; margin: 0; padding: 9px 8px; }
  .quick-hint { color: var(--muted); font-size: 12px; text-align: center; margin-top: 5px; }
- .share { background: none; border: 0; color: #f3cd79; font: inherit; font-size: 14px; font-weight: 600; padding: 10px 0 0; cursor: pointer; }
+ .share { background: none; border: 0; color: var(--accent); font: inherit; font-size: 14px; font-weight: 600; padding: 10px 0 0; cursor: pointer; }
  .actions { display: flex; justify-content: space-around; flex-wrap: wrap; gap: 8px; } a.share { text-decoration: none; }
 </style>
 <style>
@@ -109,6 +109,25 @@
 <script>
  /* Telegram: его скрипт нужен только при запуске из Telegram (признак tgWebApp в адресе), в остальных случаях не загружаем */
  if (/tgWebApp/.test(location.hash + location.search)) document.write('<script src="https://telegram.org/js/telegram-web-app.js"><\/script>');
+</script>
+<style>
+ .ny .share { color: #f3cd79; }
+ /* Зима (15–31 января) и февраль */
+ html.s-winter, html.s-winter[data-theme="dark"] { --bg: #101f3d; --card: #1b2d52; --text: #ffffff; --muted: #b9c6e0; --accent: #b92335; --accent-text: #ffffff; --chip: #263b66; --line: #354b78; --gold: #f3cd79; }
+ html.s-feb, html.s-feb[data-theme="dark"] { --bg: #2a1f3d; --card: #3a2c52; --text: #ffffff; --muted: #cfc2e0; --accent: #b23a62; --accent-text: #ffffff; --chip: #4a3a66; --line: #5b4878; --gold: #ffb3c7; }
+ .s-winter h1, .s-feb h1, .s-winter .share, .s-feb .share, .s-winter .link, .s-feb .link, .s-winter .more, .s-feb .more, .s-winter .certificate-link, .s-feb .certificate-link { color: var(--gold); }
+ .s-winter .certificate-link, .s-feb .certificate-link { border-color: var(--gold); }
+ .s-winter .top .wrap::before, .s-feb .top .wrap::before { display: block; text-align: center; font-size: 13px; letter-spacing: 10px; white-space: nowrap; overflow: hidden; margin-bottom: 6px; }
+ .s-winter .top .wrap::before { content: "✨❄⭐❄✨❄⭐❄✨"; }
+ .s-feb .top .wrap::before { content: "💗⭐💗⭐💗⭐💗⭐💗"; }
+</style>
+<script>
+ /* Оформление по дате телефона: 1 декабря – 14 января Новый год, 15–31 января зима, февраль */
+ (function () {
+   var d = new Date(), m = d.getMonth() + 1, day = d.getDate();
+   var c = (m === 12 || (m === 1 && day <= 14)) ? 'ny' : m === 1 ? 's-winter' : m === 2 ? 's-feb' : '';
+   if (c) document.documentElement.classList.add(c);
+ })();
 </script>
 </head>
 <body>
