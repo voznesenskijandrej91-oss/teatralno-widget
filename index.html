@@ -512,6 +512,16 @@
 <style>
 #ryz{position:fixed;left:6px;bottom:env(safe-area-inset-bottom,0px);z-index:30;width:92px;border:0;background:none;padding:0;cursor:pointer;transition:transform .6s;transform:translateX(-120px)}
 #ryz svg{display:block;width:100%}
+#ryz.walk{transition:left 5s linear;transform:none;animation:rz-hop .5s ease-in-out infinite}
+#ryz.walk .l1,#ryz.walk .l2{animation:rz-leg .5s ease-in-out infinite}#ryz.walk .l2{animation-delay:.25s}
+#ryz.back svg{transform:scaleX(-1)}
+#ryz.top{bottom:auto;width:50px;transform:none;transition:none;animation:rz-pop .5s}@keyframes rz-pop{from{opacity:0;margin-top:-20px}}
+#ryz.away{visibility:hidden}
+#ryz.top{width:56px}#ryz.top.idle{animation:rz-breathe 2.4s ease-in-out infinite}@keyframes rz-breathe{50%{margin-top:-3px}}
+#ryz.down{transform:translate(0,130%)}
+#ryz.top.wave{animation:none}
+#ryz.top.go{transition:left 2.4s ease-in;animation:rz-run .4s ease-in-out infinite}@keyframes rz-run{50%{margin-top:-10px}}
+#ryz.top.go .l1,#ryz.top.go .l2{animation:rz-leg .4s ease-in-out infinite}#ryz.top.go .l2{animation-delay:.2s}
 #ryz.out{transform:none}#ryz.hide{transform:translate(-14px,62%)}
 #ryz.run{animation:rz-hop .4s ease-in-out 5}@keyframes rz-hop{50%{margin-bottom:16px}}
 #ryz.run .l1,#ryz.run .l2{animation:rz-leg .4s ease-in-out 5}#ryz.run .l2{animation-delay:.2s}@keyframes rz-leg{50%{transform:translateY(-16px)}}
@@ -533,14 +543,93 @@
   var phrases = ['Привет, я Рыжик! Пойдём в театр?', 'Не забудьте про баллы!', 'Сертификат — отличный подарок!', 'Поделитесь спектаклем с другом!'];
   var timers = [], i = 0;
   function later(fn, ms) { timers.push(setTimeout(fn, ms)); }
-  function hide() { timers.forEach(clearTimeout); say.style.display = 'none'; fox.className = 'hide'; }
+  function place(cls) { fox.style.left = ''; fox.style.top = ''; fox.className = cls; }
+  function hide() { timers.forEach(clearTimeout); timers = []; say.style.display = 'none'; place('hide'); later(live, 12000); }
+  /* прогулка через весь экран; back = справа налево */
+  function walk(back) {
+    var w = window.innerWidth;
+    place('away'); if (back) fox.classList.add('back');
+    fox.style.left = (back ? w + 10 : -110) + 'px';
+    void fox.offsetWidth;
+    fox.className = back ? 'walk back' : 'walk';
+    fox.style.left = (back ? -110 : w + 10) + 'px';
+    later(function () { place('away'); later(live, 8000); }, 5200);
+  }
+  /* занятия наверху между «Афиша» и названием театра: back — позади лисёнка, front — перед ним */
+  var chair = '<rect x="48" y="130" width="126" height="100" rx="18" fill="#a5703f"/><rect x="45" y="225" width="132" height="18" rx="8" fill="#7a4f2a"/><rect x="52" y="235" width="14" height="38" fill="#7a4f2a"/><rect x="156" y="235" width="14" height="38" fill="#7a4f2a"/>';
+  var ACTS = [
+    { back: chair, front: '<rect x="160" y="185" width="44" height="42" rx="8" fill="#fff"/><path d="M204 195q22 10 0 22" stroke="#fff" stroke-width="7" fill="none"/><path d="M170 178q-10-14 0-26M188 178q-10-14 0-26" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round"/>' },
+    { back: '', front: '<path d="M165 215L197 135" stroke="#f2d9a0" stroke-width="8"/><g fill="#ff9fc8"><circle cx="196" cy="112" r="28"/><circle cx="176" cy="128" r="18"/><circle cx="216" cy="128" r="18"/></g>' },
+    { back: chair, front: '<path d="M55 190L111 202L167 190V238L111 250L55 238Z" fill="#fff5e8" stroke="#8f2430" stroke-width="6"/><path d="M111 202V250" stroke="#8f2430" stroke-width="4"/>' },
+    { back: '', front: '<g fill="#ffd45c" font-size="56" font-family="sans-serif"><text x="180" y="80">♪</text><text x="5" y="120">♫</text></g>' },
+    { back: chair, front: '<g fill="#f08a3c"><circle cx="85" cy="103" r="12"/><circle cx="137" cy="103" r="12"/></g><path d="M75 105q10 8 20 0M127 105q10 8 20 0" stroke="#2b1a12" stroke-width="5" fill="none"/><text x="178" y="70" font-size="52" fill="#fff" font-family="sans-serif">z z</text>' }
+  ];
+  var art = fox.querySelector('svg');
+  ACTS[0].hold = ACTS[0].front.replace(/<path d="M170 178[^>]*>/, '');
+  ACTS[1].hold = ACTS[1].front;
+  ACTS[2].hold = ACTS[2].front;
+  ACTS[3].hold = '';
+  ACTS[4].hold = '';
+  art.insertAdjacentHTML('afterbegin', '<g id="ryz-back"></g>');
+  art.insertAdjacentHTML('beforeend', '<g id="ryz-front"></g>');
+  /* carrying = идёт и несёт вещи в лапах; иначе вещи расставлены и он занят делом */
+  function scene(x, carrying) {
+    var back = '', front = '';
+    if (x && carrying) {
+      if (x.back) front += '<g transform="translate(138 112) rotate(12) scale(.55)">' + x.back + '</g>';
+      front += x.hold;
+    } else if (x) { back = x.back; front = x.front; }
+    art.querySelector('#ryz-back').innerHTML = back;
+    art.querySelector('#ryz-front').innerHTML = front;
+  }
+  var act = Math.floor(Math.random() * ACTS.length);
+  /* случайное другое дело: то же самое два раза подряд не выпадает */
+  function nextAct() { act = (act + 1 + Math.floor(Math.random() * (ACTS.length - 1))) % ACTS.length; }
+  /* свободное место в шапке; null, если экран слишком узкий */
+  function spot() {
+    var h = document.querySelector('h1'), n = h && h.nextElementSibling;
+    if (!n) return null;
+    var a = document.createRange(), b = document.createRange(); a.selectNodeContents(h); b.selectNodeContents(n);
+    var r = a.getBoundingClientRect(), q = b.getBoundingClientRect();
+    if (q.left - r.right < 60) return null;
+    return { x: Math.round((r.right + q.left) / 2 - 28), y: Math.max(0, Math.round(r.top + r.height / 2 - 34)) };
+  }
+  /* один выход: принёс, расставил, позанимался, собрал и унёс */
+  function live() {
+    timers.forEach(clearTimeout); timers = [];
+    if (fox.className === 'hide') { fox.className = 'down'; later(live, 700); return; }
+    var at = spot();
+    if (!at) { scene(null); place('hide'); later(live, 30000); return; }
+    var x = ACTS[act];
+    var busy = 20000 + Math.floor(Math.random() * 20000); /* занят от 20 до 40 секунд */
+    var end = 3100 + busy;
+    scene(x, true);
+    place('away'); fox.style.left = '-70px'; fox.style.top = at.y + 'px';
+    void fox.offsetWidth;
+    fox.className = 'top go'; fox.style.left = at.x + 'px';
+    later(function () { fox.className = 'top idle'; }, 2500);
+    later(function () { scene(x); }, 3100);
+    later(function () { scene(x, true); }, end);
+    later(function () { fox.className = 'top go back'; fox.style.left = '-70px'; }, end + 1000);
+    later(function () {
+      scene(null); place('away'); nextAct();
+      later(Math.random() < 0.2 ? walk : live, 2500); /* иногда прогулка */
+    }, end + 3700);
+  }
+  function walk() {
+    var w = window.innerWidth;
+    place('away'); fox.style.left = '-110px';
+    void fox.offsetWidth;
+    fox.className = 'walk'; fox.style.left = (w + 10) + 'px';
+    later(function () { place('away'); later(live, 3000); }, 5200);
+  }
   function show() {
-    timers.forEach(clearTimeout); timers = []; say.style.display = 'none';
-    say.textContent = phrases[i++ % phrases.length]; fox.className = 'out run';
+    timers.forEach(clearTimeout); timers = []; say.style.display = 'none'; scene(null);
+    say.textContent = phrases[i++ % phrases.length]; place('out run');
     later(function () { fox.className = 'out wave'; say.style.display = 'block'; }, 2000);
     later(hide, 5000);
   }
-  fox.onclick = show; say.onclick = hide;
+  fox.onclick = show;
   later(show, 900);
 })();
 </script>
