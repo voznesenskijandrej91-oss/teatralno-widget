@@ -121,11 +121,35 @@
  .s-winter .top .wrap::before { content: "✨❄⭐❄✨❄⭐❄✨"; }
  .s-feb .top .wrap::before { content: "💗⭐💗⭐💗⭐💗⭐💗"; }
 </style>
+<style>
+ /* Март – ноябрь */
+ html.s-mar, html.s-mar[data-theme="dark"] { --bg: #fdf0f3; --card: #ffffff; --text: #33212a; --muted: #73606a; --accent: #b53f69; --accent-text: #ffffff; --chip: #f7dde5; --line: #ecccd7; --gold: #9c335a; }
+ .s-mar .top .wrap::before { content: "🌷🎭🌷🎭🌷🎭🌷"; }
+ html.s-apr, html.s-apr[data-theme="dark"] { --bg: #eaf6f1; --card: #ffffff; --text: #17332a; --muted: #55706a; --accent: #237a59; --accent-text: #ffffff; --chip: #d6ece3; --line: #c2dfd3; --gold: #1b6849; }
+ .s-apr .top .wrap::before { content: "🌱💧🌱💧🌱💧🌱"; }
+ html.s-may, html.s-may[data-theme="dark"] { --bg: #f3efe8; --card: #ffffff; --text: #2a2624; --muted: #6b645e; --accent: #8f2430; --accent-text: #ffffff; --chip: #e7e0d6; --line: #d8cfc3; --gold: #8f2430; }
+ .s-may .top .wrap::before { content: "🌺"; }
+ html.s-jun, html.s-jun[data-theme="dark"] { --bg: #e8f5fc; --card: #ffffff; --text: #12303f; --muted: #52707f; --accent: #1470ad; --accent-text: #ffffff; --chip: #d5ebf7; --line: #bfdeef; --gold: #0d5f8f; }
+ .s-jun .top .wrap::before { content: "☀️🌿☀️🌿☀️🌿☀️"; }
+ html.s-jul, html.s-jul[data-theme="dark"] { --bg: #0f2f3a; --card: #184350; --text: #ffffff; --muted: #b9d2d9; --accent: #b45f18; --accent-text: #ffffff; --chip: #225361; --line: #316573; --gold: #ffd27a; }
+ .s-jul .top .wrap::before { content: "✨🌿✨🌿✨🌿✨"; }
+ html.s-aug, html.s-aug[data-theme="dark"] { --bg: #1c1d3f; --card: #2a2c58; --text: #ffffff; --muted: #c3c5e6; --accent: #4558c4; --accent-text: #ffffff; --chip: #373a6e; --line: #474b86; --gold: #ffd45c; }
+ .s-aug .top .wrap::before { content: "🎆🏙🎆🏙🎆🏙🎆"; }
+ html.s-sep, html.s-sep[data-theme="dark"] { --bg: #fbf3e4; --card: #ffffff; --text: #3a2b17; --muted: #75644b; --accent: #9c5210; --accent-text: #ffffff; --chip: #f1e4cb; --line: #e4d2b0; --gold: #834008; }
+ .s-sep .top .wrap::before { content: "🍁🎭🍁🎭🍁🎭🍁"; }
+ html.s-oct, html.s-oct[data-theme="dark"] { --bg: #3a2414; --card: #52351f; --text: #fff3e0; --muted: #dcc3a6; --accent: #b35c12; --accent-text: #ffffff; --chip: #62432a; --line: #7a5536; --gold: #ffc766; }
+ .s-oct .top .wrap::before { content: "🍂🍁🍂🍁🍂🍁🍂"; }
+ html.s-nov, html.s-nov[data-theme="dark"] { --bg: #2b2f33; --card: #3b4147; --text: #f1f1f1; --muted: #c2c6ca; --accent: #80614d; --accent-text: #ffffff; --chip: #474e55; --line: #596169; --gold: #e0c0a0; }
+ .s-nov .top .wrap::before { content: "🍂  🍂  🍂"; }
+ .s-mar h1, .s-mar .share, .s-mar .link, .s-mar .more, .s-mar .certificate-link, .s-apr h1, .s-apr .share, .s-apr .link, .s-apr .more, .s-apr .certificate-link, .s-may h1, .s-may .share, .s-may .link, .s-may .more, .s-may .certificate-link, .s-jun h1, .s-jun .share, .s-jun .link, .s-jun .more, .s-jun .certificate-link, .s-jul h1, .s-jul .share, .s-jul .link, .s-jul .more, .s-jul .certificate-link, .s-aug h1, .s-aug .share, .s-aug .link, .s-aug .more, .s-aug .certificate-link, .s-sep h1, .s-sep .share, .s-sep .link, .s-sep .more, .s-sep .certificate-link, .s-oct h1, .s-oct .share, .s-oct .link, .s-oct .more, .s-oct .certificate-link, .s-nov h1, .s-nov .share, .s-nov .link, .s-nov .more, .s-nov .certificate-link { color: var(--gold); }
+ .s-mar .certificate-link, .s-apr .certificate-link, .s-may .certificate-link, .s-jun .certificate-link, .s-jul .certificate-link, .s-aug .certificate-link, .s-sep .certificate-link, .s-oct .certificate-link, .s-nov .certificate-link { border-color: var(--gold); }
+ .s-mar .top .wrap::before, .s-apr .top .wrap::before, .s-may .top .wrap::before, .s-jun .top .wrap::before, .s-jul .top .wrap::before, .s-aug .top .wrap::before, .s-sep .top .wrap::before, .s-oct .top .wrap::before, .s-nov .top .wrap::before { display: block; text-align: center; font-size: 13px; letter-spacing: 10px; white-space: pre; overflow: hidden; margin-bottom: 6px; }
+</style>
 <script>
- /* Оформление по дате телефона: 1 декабря – 14 января Новый год, 15–31 января зима, февраль */
+ /* Оформление по дате телефона: 1 декабря – 14 января Новый год, 15–31 января зима, дальше свой вид на каждый месяц */
  (function () {
    var d = new Date(), m = d.getMonth() + 1, day = d.getDate();
-   var c = (m === 12 || (m === 1 && day <= 14)) ? 'ny' : m === 1 ? 's-winter' : m === 2 ? 's-feb' : '';
+   var c = (m === 12 || (m === 1 && day <= 14)) ? 'ny' : m === 1 ? 's-winter' : 's-' + ['', '', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov'][m];
    if (c) document.documentElement.classList.add(c);
  })();
 </script>
